@@ -30,6 +30,8 @@ export function render(root) {
   root.appendChild(h('section', { class: 'set-sec' }, h('h2', null, t('settings.data')),
     row(t('settings.tmdb'), t('settings.tmdb.h'), h('div', null, keyInp, h('div', { class: 'row' },
       h('button', { class: 'btn small', onclick: async () => { setSetting({ tmdbKey: keyInp.value.trim() }); keyMsg.textContent = '…'; try { await tmdb.validateKey(); keyMsg.textContent = t('key.ok'); } catch (e) { keyMsg.textContent = e.message === 'BAD_KEY' ? t('err.badkey') : t('err.network'); } } }, t('save')),
+      h('button', { class: 'btn small ghost', onclick: e => { const show = keyInp.type === 'password'; keyInp.type = show ? 'text' : 'password'; e.currentTarget.textContent = t(show ? 'key.hide' : 'key.show'); } }, t('key.show')),
+      h('button', { class: 'btn small ghost', onclick: async () => { const v = keyInp.value.trim(); if (!v) return; try { await navigator.clipboard.writeText(v); } catch { keyInp.type = 'text'; keyInp.select(); document.execCommand('copy'); } toast(t('key.copied')); } }, t('key.copy')),
       h('a', { class: 'small', href: 'https://www.themoviedb.org/settings/api', target: '_blank', rel: 'noopener' }, t('key.get'))), keyMsg)),
     row(t('settings.sa'), t('settings.sa.h'), h('div', null, saInp, h('div', { class: 'row' },
       h('button', { class: 'btn small', onclick: async () => { setSetting({ saKey: saInp.value.trim() }); await cacheDrop('sa:'); toast(t('saved')); } }, t('save')),
