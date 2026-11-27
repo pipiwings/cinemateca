@@ -24,6 +24,12 @@ function headers(auth = true) {
   return hd;
 }
 
+// Una fila para la tabla. Se quitan caracteres nulos (\u0000), que Postgres no acepta en jsonb.
+function row(uid, data, updatedAt, deleted) {
+  const clean = JSON.parse(JSON.stringify(data, (k, v) => typeof v === 'string' ? v.replace(/\u0000/g, '') : v));
+  return { user_id: session.user_id, uid, data: clean, updated_at: Math.round(Number(updatedAt) || Date.now()), deleted };
+}
+
 async function authCall(path, body) {
   const r = await fetch(base() + '/auth/v1/' + path, { method: 'POST', headers: headers(false), body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
@@ -88,15 +94,28 @@ export async function syncNow() {
     // 2) Subir lo modificado localmente.
     const startedAt = Date.now();
     const dirty = store.dirtyRecords();
-    const payload = dirty.map(({ _dirty, ...r }) => ({ user_id: session.user_id, uid: r.uid, data: r, updated_at: r.updatedAt, deleted: !!r.deleted }));
-    if (!session.settingsPushed || session.settingsPushed < settings.updatedAt) {
-      payload.push({ user_id: session.user_id, uid: 'settings', data: syncableSettings(), updated_at: settings.updatedAt || Date.now(), deleted: false });
+    const payload = dirty.map(({ _dirty, ...r }) => row(r.uid, r, r.updatedAt || r.addedAt || startedAt, !!r.deleted));
+    const pushSettings = !session.settingsPushed || session.settingsPushed < settings.updatedAt;
+    if (pushSettings) payload.push(row('settings', syncableSettings(), settings.updatedAt || startedAt, false));
+    // Por partes; si una parte falla se divide, para que un registro con problemas no frene al resto.
+    const failed = new Set();
+    let failMsg = '';
+    const send = async part => {
+      try { await rest('POST', 'cinemateca_items?on_conflict=user_id,uid', part, { Prefer: 'resolution=merge-duplicates,return=minimal' }); }
+      catch (e) {
+        if (part.length === 1) { failed.add(part[0].uid); failMsg = e.message; console.warn('sync: no se pudo subir', part[0].uid, e.message); return; }
+        if (/HTTP 40[13]/.test(e.message)) throw e;
+        const mid = Math.ceil(part.length / 2);
+        await send(part.slice(0, mid)); await send(part.slice(mid));
+      }
+    };
+    for (let i = 0; i < payload.length; i += 100) {
+      await send(payload.slice(i, i + 100));
+      lastError = `↑ ${Math.min(i + 100, payload.length)} / ${payload.length}`; syncEvents.emit('state');
     }
-    for (let i = 0; i < payload.length; i += 500) {
-      await rest('POST', 'cinemateca_items?on_conflict=user_id,uid', payload.slice(i, i + 500), { Prefer: 'resolution=merge-duplicates,return=minimal' });
-    }
-    await store.markClean(dirty.map(r => r.uid), startedAt);
-    session.settingsPushed = settings.updatedAt;
+    lastError = failed.size ? `${failed.size} sin subir: ${failMsg.slice(0, 160)}` : '';
+    await store.markClean(dirty.map(r => r.uid).filter(u => !failed.has(u)), startedAt);
+    if (pushSettings && !failed.has('settings')) session.settingsPushed = settings.updatedAt;
     session.cursor = cursor;
     session.lastSync = Date.now();
     save();
