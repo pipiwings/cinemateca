@@ -1,0 +1,100 @@
+/* CINEMATECA — colección impresa. Composición editorial para A5 (148 × 210 mm); no es una captura de la interfaz. */
+.print-area { display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 20px 0 60px; overflow-x: auto; }
+.compose { position: absolute; left: -9999px; top: 0; visibility: hidden; }
+
+.pg {
+  --ink: #141414; --ink2: #4a4a4a; --ink3: #8a8a8a; --rule: #c9c6bf; --accent: #8c6a2c;
+  width: 148mm; height: 210mm; flex: none; position: relative; overflow: hidden;
+  background: #fbfaf7; color: var(--ink);
+  padding: 11mm 12mm 13mm; display: flex; flex-direction: column;
+  font: 9.4pt/1.42 "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  box-shadow: 0 2px 18px rgba(0,0,0,.5);
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.pg-body { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; }
+.pg-body > * { flex: none; }
+.pg-foot { position: absolute; left: 12mm; right: 12mm; bottom: 6mm; display: flex; justify-content: space-between;
+  font: 6.6pt/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--ink3); }
+.pg-code { font: 600 7.4pt/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .08em; color: var(--ink); text-transform: none; }
+.pg-head { display: flex; gap: 4mm; align-items: baseline; padding-bottom: 2.2mm; margin-bottom: 4mm; border-bottom: .3mm solid var(--ink);
+  font: 7.4pt/1.2 "Helvetica Neue", Arial, sans-serif; color: var(--ink2); }
+.pg-ht { flex: 1; font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Anverso */
+.fr-top { display: grid; grid-template-columns: 50mm 1fr; gap: 5.5mm; margin-bottom: 5mm; }
+.fr-top.noimg { grid-template-columns: 1fr; }
+.fr-poster { width: 50mm; height: 75mm; background: #e6e3dc; overflow: hidden; }
+.fr-poster img { width: 100%; height: 100%; object-fit: cover; }
+.fr-kicker { font: 600 6.8pt/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin-bottom: 3mm; }
+.fr-title { font-weight: 500; font-size: 19pt; line-height: 1.06; margin: 0 0 1.6mm; letter-spacing: -.005em; hyphens: auto; }
+.fr-top.noimg .fr-title { font-size: 24pt; }
+.fr-orig { font-style: italic; color: var(--ink2); font-size: 10pt; margin-bottom: 3mm; }
+.fr-facts { display: grid; grid-template-columns: max-content 1fr; gap: 1.1mm 3mm; margin: 3mm 0 0; font-size: 8.2pt; line-height: 1.3; }
+.fr-facts dt { font: 6.6pt/1.5 "Helvetica Neue", Arial, sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); }
+.fr-facts dd { margin: 0; }
+.fr-genres { margin-top: 3mm; font: 7pt/1.3 "Helvetica Neue", Arial, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+
+.p-h { font: 600 6.8pt/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .16em; text-transform: uppercase; color: var(--ink2);
+  margin: 3.5mm 0 1.8mm; padding-top: 2mm; border-top: .2mm solid var(--rule); }
+.pg-body > .p-h:first-child { margin-top: 0; }
+.p-text { margin: 0 0 1.8mm; text-align: justify; hyphens: auto; orphans: 2; widows: 2; }
+.p-text.small { font-size: 8.4pt; }
+.p-text.cont-next { text-align-last: justify; }
+.clipped { max-height: 100%; overflow: hidden; }
+
+/* Reverso */
+.bk-rating { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; gap: 1mm 5mm; align-items: end; margin-bottom: 3mm; }
+.bk-r { grid-row: 1 / span 2; display: flex; align-items: baseline; }
+.bk-rv { font-size: 34pt; line-height: .9; font-weight: 500; }
+.bk-rl { font-size: 11pt; color: var(--ink3); margin-left: 1mm; }
+.bk-ticks { display: flex; gap: 1mm; }
+.bk-ticks span { width: 6.2mm; height: 2.2mm; border: .25mm solid var(--ink); }
+.bk-ticks span.on { background: var(--ink); }
+.bk-meta { font: 7.6pt/1.4 "Helvetica Neue", Arial, sans-serif; color: var(--ink2); display: flex; gap: 4mm; flex-wrap: wrap; }
+.bk-meta .muted { color: var(--ink3); }
+.bk-view { display: flex; gap: 3mm; font-size: 8.6pt; padding: .5mm 0; }
+.bk-vd { font: 7.8pt/1.6 "Helvetica Neue", Arial, sans-serif; white-space: nowrap; min-width: 22mm; color: var(--ink2); }
+.bk-cls { display: grid; grid-template-columns: max-content 1fr; gap: 1.2mm 3mm; margin: 3.5mm 0 0; padding-top: 2mm; border-top: .2mm solid var(--rule); font-size: 8.6pt; }
+.bk-cls dt { font: 600 6.6pt/1.6 "Helvetica Neue", Arial, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--ink2); }
+.bk-cls dd { margin: 0; }
+.bk-rel { display: grid; grid-template-columns: 24mm 1fr auto; gap: 2mm; font-size: 8.6pt; padding: .5mm 0; align-items: baseline; }
+.br-l { font: 6.8pt/1.4 "Helvetica Neue", Arial, sans-serif; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+.br-t small { color: var(--ink3); }
+.br-c, .ix-c { font: 600 7.2pt/1 "Helvetica Neue", Arial, sans-serif; letter-spacing: .06em; white-space: nowrap; }
+.bk-prog { font: 7.6pt/1.4 "Helvetica Neue", Arial, sans-serif; color: var(--ink2); margin-bottom: 1.5mm; }
+.bk-season { display: grid; grid-template-columns: 10mm 12mm 1fr auto; gap: 2mm; font: 8pt/1.5 "Helvetica Neue", Arial, sans-serif; border-bottom: .15mm solid var(--rule); padding: .4mm 0; }
+.bs-n { font-weight: 600; }
+.bs-r { font-weight: 600; }
+
+/* Índices */
+.idx { font-size: 8.8pt; }
+.ix-h { font: 600 8pt/1.2 "Helvetica Neue", Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase; margin: 3.4mm 0 1.2mm; padding-bottom: .8mm; border-bottom: .25mm solid var(--ink); color: var(--ink); }
+.ix-h.sub { display: flex; justify-content: space-between; text-transform: none; letter-spacing: .02em; font-size: 8.6pt; }
+.pg-body > .ix-h:first-child { margin-top: 0; }
+.ix-e { display: flex; align-items: baseline; gap: 1.5mm; padding: .35mm 0; }
+.ix-e.rel { padding-left: 3mm; }
+.ix-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 92mm; }
+.ix-t small { color: var(--ink3); }
+.ix-dots { flex: 1; border-bottom: .2mm dotted var(--ink3); transform: translateY(-1mm); min-width: 4mm; }
+
+/* Hoja complementaria y en blanco */
+.pg-cont .pg-head { border-bottom-style: dashed; }
+.pg-blank { background: #fbfaf7; }
+
+/* Imposición A4 apaisada con dos A5 */
+.a4 { width: 297mm; height: 210mm; display: flex; position: relative; flex: none; background: #fbfaf7; box-shadow: 0 2px 18px rgba(0,0,0,.5); }
+.a4 > .pg { box-shadow: none; }
+.a4 > .pg + .pg { border-left: 0; }
+.cut { position: absolute; left: 50%; width: 0; height: 5mm; border-left: .2mm solid #999; }
+.cut.top { top: 0; } .cut.bottom { bottom: 0; }
+
+@media print {
+  html, body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+  body > .nav, .noprint, #toast, .popmenu { display: none !important; }
+  body:not(.printing) #view { display: none; }
+  #view { max-width: none !important; padding: 0 !important; margin: 0 !important; }
+  .print-area { display: block; padding: 0; gap: 0; overflow: visible; }
+  .pg, .a4 { box-shadow: none; margin: 0; break-after: page; page-break-after: always; }
+  .a4 > .pg { break-after: auto; page-break-after: auto; }
+  .pg:last-child, .a4:last-child { break-after: auto; page-break-after: auto; }
+}

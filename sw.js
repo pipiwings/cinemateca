@@ -1,0 +1,28 @@
+// CINEMATECA · service worker: la aplicación abre sin conexión; las imágenes de TMDB quedan en caché.
+const VERSION = 'cinemateca-v14';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/print.css', 'icons/icon.svg', 'icons/icon-192.png',
+  'js/app.js', 'js/util.js', 'js/i18n.js', 'js/settings.js', 'js/db.js', 'js/store.js', 'js/tmdb.js', 'js/watch.js', 'js/sync.js', 'js/components.js',
+  'js/views/search.js', 'js/views/detail.js', 'js/views/collection.js', 'js/views/settings.js', 'js/views/print.js', 'js/views/import.js', 'js/views/lists.js'];
+
+self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', e => {
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== 'cinemateca-img').map(k => caches.delete(k)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', e => {
+  const url = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  if (url.origin === location.origin) {
+    // Red primero, siempre revalidando con el servidor (para recibir actualizaciones); caché si no hay conexión.
+    const fresh = e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request, { cache: 'no-cache' });
+    e.respondWith(fresh.then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put(e.request, cp)); return r; })
+      .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
+  } else if (url.hostname === 'image.tmdb.org') {
+    e.respondWith(caches.open('cinemateca-img').then(async c => {
+      const hit = await c.match(e.request);
+      if (hit) return hit;
+      const r = await fetch(e.request);
+      if (r.ok || r.type === 'opaque') c.put(e.request, r.clone());
+      return r;
+    }));
+  }
+});
