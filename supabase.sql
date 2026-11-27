@@ -24,6 +24,9 @@ drop trigger if exists cinemateca_touch on public.cinemateca_items;
 create trigger cinemateca_touch before insert or update on public.cinemateca_items
   for each row execute function public.cinemateca_touch();
 
+-- Permiso para usuarios con sesión iniciada (los proyectos nuevos de Supabase pueden no darlo solos).
+grant select, insert, update on public.cinemateca_items to authenticated;
+
 -- Cada usuario sólo puede ver y modificar sus propias filas.
 alter table public.cinemateca_items enable row level security;
 
