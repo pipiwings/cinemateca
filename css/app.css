@@ -189,9 +189,10 @@ textarea { background: var(--bg2); border: 1px solid var(--line2); border-radius
 .bio { color: var(--tx2); max-width: 760px; }
 
 /* ---------- Ficha ---------- */
-body { overflow-x: clip; }
+html, body { overflow-x: clip; }
 .d-head { position: relative; display: grid; grid-template-columns: 240px 1fr; gap: 28px; padding: 8px 0 24px; isolation: isolate; }
-.d-head::before { content: ""; position: absolute; inset: -20px -100vw 0; background-image: linear-gradient(180deg, rgba(12,12,14,.55), var(--bg) 92%), var(--bd, none); background-size: cover; background-position: center 20%; opacity: .28; z-index: -1; }
+/* Fondo a todo el ancho de la pantalla, sin pasarse (si se pasa, en el teléfono la página se corre hacia el costado). */
+.d-head::before { content: ""; position: absolute; inset: -20px calc(50% - 50vw) 0; background-image: linear-gradient(180deg, rgba(12,12,14,.55), var(--bg) 92%), var(--bd, none); background-size: cover; background-position: center 20%; opacity: .28; z-index: -1; }
 .d-poster .poster { box-shadow: 0 12px 40px rgba(0,0,0,.5); }
 .d-id { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .d-code { display: flex; gap: 8px; align-items: center; }
