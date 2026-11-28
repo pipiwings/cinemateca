@@ -5,6 +5,7 @@ import * as tmdb from '../tmdb.js';
 import * as store from '../store.js';
 import { settings, setSetting } from '../settings.js';
 import { resultCard, errorBox, spinner, countrySelect, poster } from '../components.js';
+import { genresFromIds } from '../genres.js';
 
 const S = {
   q: '', type: 'all', page: 1, res: null, people: [], totalPages: 0,
@@ -216,25 +217,55 @@ async function renderExplore(el) {
 }
 
 // ---------- Para vos ----------
-// Sugerencias de TMDB a partir de lo que la persona puntuó 8 o más, sin lo que ya está en la colección.
+// Recomendaciones de TMDB a partir de lo que la persona puntuó alto, sin lo que ya está en la colección,
+// con un piso de calidad y ajustadas a su gusto por género (lo que casi nunca puntúa alto, baja o queda afuera).
+const KIDS = new Set(['Animación', 'Familia', 'Infantil']);
+
+function genreTaste() {
+  const rated = store.listWorks().filter(w => w.rating);
+  const by = new Map();
+  let liked = 0;
+  for (const w of rated) {
+    const good = w.rating >= 8;
+    if (good) liked++;
+    for (const g of w.genres || []) { const x = by.get(g) || { r: 0, l: 0 }; x.r++; if (good) x.l++; by.set(g, x); }
+  }
+  const base = (liked + 1) / (rated.length + 2);
+  // Coeficiente de 0 a 1,5: cuánto le gustan a la persona los géneros de la obra, comparado con su promedio.
+  return genreIds => {
+    let f = 1.5;
+    for (const g of genresFromIds(genreIds)) {
+      const x = by.get(g);
+      const p = x && x.r >= 2 ? ((x.l + 1) / (x.r + 2)) / base : (KIDS.has(g) ? 0.3 : 1);
+      f = Math.min(f, p);
+    }
+    return Math.min(f, 1.5);
+  };
+}
+
 async function forYou(shift) {
-  const rated = store.listWorks().filter(w => w.tmdbId && w.rating >= 8)
-    .sort((a, b) => b.rating - a.rating || (b.addedAt || 0) - (a.addedAt || 0));
+  const top = w => w.tmdbId && w.rating >= 9;
+  let rated = store.listWorks().filter(top);
+  if (rated.length < 8) rated = store.listWorks().filter(w => w.tmdbId && w.rating >= 8);
+  rated.sort((a, b) => b.rating - a.rating || (b.addedAt || 0) - (a.addedAt || 0));
   if (!rated.length) return [];
   // Cada día, y con «Otras», se toman otras obras de referencia.
   const n = Math.min(8, rated.length);
   const start = ((Math.floor(Date.now() / 864e5) + shift * 3) * n) % rated.length;
   const seeds = Array.from({ length: n }, (_, i) => rated[(start + i) % rated.length]);
-  const lists = await Promise.all(seeds.map(w => tmdb.similar(w.mediaType, w.tmdbId).catch(() => ({ results: [] }))));
+  const lists = await Promise.all(seeds.map(w => tmdb.recommendations(w.mediaType, w.tmdbId).catch(() => [])));
+  const fit = genreTaste();
   const score = new Map();
-  lists.forEach((l, si) => l.results.slice(0, 20).forEach((b, i) => {
+  lists.forEach((l, si) => l.slice(0, 20).forEach((b, i) => {
     if (store.findWork(b.mediaType, b.tmdbId)) return;
+    if (b.votes < (b.mediaType === 'tv' ? 80 : 200) || b.vote < 6.5) return;
     const k = b.mediaType + ':' + b.tmdbId;
     const cur = score.get(k) || { b, s: 0, why: store.displayTitle(seeds[si]) };
     cur.s += 1 - i / 25;
     score.set(k, cur);
   }));
-  return [...score.values()].sort((a, b) => b.s - a.s).slice(0, 20);
+  return [...score.values()].map(x => ({ ...x, f: fit(x.b.genreIds) })).filter(x => x.f >= 0.6)
+    .sort((a, b) => b.s * b.f - a.s * a.f).slice(0, 20);
 }
 
 function forYouRow(el) {

@@ -1,5 +1,5 @@
 // CINEMATECA · service worker: la aplicación abre sin conexión; las imágenes de TMDB quedan en caché.
-const VERSION = 'cinemateca-v23';
+const VERSION = 'cinemateca-v24';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/print.css', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/util.js', 'js/i18n.js', 'js/settings.js', 'js/genres.js', 'js/db.js', 'js/store.js', 'js/tmdb.js', 'js/watch.js', 'js/sync.js', 'js/components.js',
   'js/views/search.js', 'js/views/detail.js', 'js/views/collection.js', 'js/views/settings.js', 'js/views/print.js', 'js/views/import.js', 'js/views/lists.js'];
