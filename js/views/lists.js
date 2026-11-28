@@ -36,7 +36,7 @@ function listCard(l) {
   return h('a', { class: 'lcard', href: '#/listas/' + encodeURIComponent(l.uid) },
     h('div', { class: 'lc-posters' }, posters.length ? posters.map(p => poster(p, 'w154')) : h('div', { class: 'lc-ph' }, icon(l.auto ? 'filter' : 'list'))),
     h('div', { class: 'lc-body' },
-      h('b', null, l.name),
+      h('b', null, store.listName(l)),
       h('small', { class: 'muted' }, [l.auto ? t('lists.auto') : t('lists.manual'), t('lists.n', { n: ws.length }), ws.length ? t('lists.seen', { s: seenCount(ws), n: ws.length }) : null].filter(Boolean).join(' · ')),
       l.auto ? h('small', { class: 'lc-f muted' }, filterSummary({ ...emptyFilter(), ...l.filter }) || t('col.all')) : null));
 }
@@ -53,20 +53,20 @@ export function renderList(root, uid) {
   const l = store.getList(uid);
   clear(root); root.className = 'view view-list';
   if (!l) { root.appendChild(h('div', { class: 'empty' }, h('p', null, t('lists.gone')), h('a', { class: 'btn', href: '#/listas' }, t('nav.lists')))); return; }
-  document.title = l.name + ' — CINEMATECA';
+  document.title = store.listName(l) + ' — CINEMATECA';
   const ws = worksOf(l);
   const s = seenCount(ws);
   const head = h('div', { class: 'list-head' },
     h('a', { class: 'link small', href: '#/listas' }, '← ' + t('nav.lists')),
-    h('h1', null, l.name),
+    h('h1', null, store.listName(l)),
     h('p', { class: 'muted small' }, [l.auto ? t('lists.auto') : t('lists.manual'), l.auto ? (filterSummary({ ...emptyFilter(), ...l.filter }) || t('col.all')) : null].filter(Boolean).join(' · ')),
     ws.length ? h('div', { class: 'progress' }, h('div', { class: 'bar' }, h('span', { style: { width: Math.round(100 * s / ws.length) + '%' } })), h('div', { class: 'small' }, t('lists.seen', { s, n: ws.length }))) : null,
     h('div', { class: 'row list-tools' },
-      h('button', { class: 'btn small', onclick: async () => { const n = await askText(t('lists.rename'), l.name); if (n) { store.renameList(l.uid, n); renderList(root, uid); } } }, icon('edit'), t('lists.rename')),
+      h('button', { class: 'btn small', onclick: () => renameDialog(l, () => renderList(root, uid)) }, icon('edit'), t('lists.rename')),
       l.auto ? h('button', { class: 'btn small', onclick: () => autoBuilder(l, () => renderList(root, uid)) }, icon('filter'), t('lists.editfilter')) : null,
-      h('button', { class: 'btn small', onclick: () => openPrint({ works: worksOf(l), kind: 'index', by: 'list', label: l.name }) }, icon('print'), t('lists.print.index')),
-      h('button', { class: 'btn small', onclick: () => openPrint({ works: worksOf(l), kind: 'cards', label: l.name }) }, icon('print'), t('lists.print.cards')),
-      h('button', { class: 'icon-btn small danger', title: t('lists.delete'), 'aria-label': t('lists.delete'), onclick: () => { if (confirm(t('lists.delconfirm', { l: l.name }))) { store.deleteList(l.uid); toast(t('removed')); location.hash = '#/listas'; } } }, icon('trash'))),
+      h('button', { class: 'btn small', onclick: () => openPrint({ works: worksOf(l), kind: 'index', by: 'list', label: store.listName(l) }) }, icon('print'), t('lists.print.index')),
+      h('button', { class: 'btn small', onclick: () => openPrint({ works: worksOf(l), kind: 'cards', label: store.listName(l) }) }, icon('print'), t('lists.print.cards')),
+      h('button', { class: 'icon-btn small danger', title: t('lists.delete'), 'aria-label': t('lists.delete'), onclick: () => { if (confirm(t('lists.delconfirm', { l: store.listName(l) }))) { store.deleteList(l.uid); toast(t('removed')); location.hash = '#/listas'; } } }, icon('trash'))),
     ws.length ? h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: ui.hideSeen, onchange: e => { ui.hideSeen = e.target.checked; drawRows(); } }), ' ', t('lists.hideseen')) : null,
     !l.auto && ws.length > 1 ? h('p', { class: 'muted small' }, t('lists.drag')) : null);
   const box = h('div', { class: 'lrows' });
@@ -99,7 +99,7 @@ function lrow(l, w, i, order, redraw) {
     l.auto ? null : h('span', { class: 'lr-act' },
       h('button', { class: 'icon-btn small', title: t('lists.up'), 'aria-label': t('lists.up'), disabled: i === 0, onclick: () => move(i - 1) }, '↑'),
       h('button', { class: 'icon-btn small', title: t('lists.down'), 'aria-label': t('lists.down'), disabled: i === order.length - 1, onclick: () => move(i + 1) }, '↓'),
-      h('button', { class: 'icon-btn small', title: t('lists.remove'), 'aria-label': t('lists.remove'), onclick: () => { store.removeFromList(l.uid, w.uid); toast(t('lists.removed', { l: l.name })); redraw(); } }, icon('close'))));
+      h('button', { class: 'icon-btn small', title: t('lists.remove'), 'aria-label': t('lists.remove'), onclick: () => { store.removeFromList(l.uid, w.uid); toast(t('lists.removed', { l: store.listName(l) })); redraw(); } }, icon('close'))));
   if (!l.auto) {
     // Arrastrar para ordenar (con mouse); en el celular, las flechas.
     el.draggable = true;
@@ -118,10 +118,28 @@ function lrow(l, w, i, order, redraw) {
   return el;
 }
 
+// Nombre de la lista en español y en inglés; se muestra según el idioma de la app.
+function renameDialog(l, done) {
+  const es = h('input', { type: 'text', class: 'inp', value: l.names?.es || l.name, 'aria-label': 'Español' });
+  const en = h('input', { type: 'text', class: 'inp', value: l.names?.en || l.name, 'aria-label': 'English' });
+  const m = modal(h('div', { class: 'list-names' },
+    h('h2', null, t('lists.rename')),
+    h('p', { class: 'muted small' }, t('lists.names.h')),
+    h('label', { class: 'tm-f' }, h('small', { class: 'muted' }, 'ES'), es),
+    h('label', { class: 'tm-f' }, h('small', { class: 'muted' }, 'EN'), en),
+    h('div', { class: 'row end' }, h('button', { class: 'btn primary', onclick: () => {
+      let a = es.value.trim(), b = en.value.trim();
+      if (!a && !b) return;
+      a = a || b; b = b || a;
+      store.renameList(l.uid, { es: a, en: b }); m.close(); done();
+    } }, t('save')))));
+  setTimeout(() => es.focus(), 50);
+}
+
 // ---------- Armado de una lista automática ----------
 export function autoBuilder(existing = null, done = null) {
   const f = existing ? { ...emptyFilter(), ...JSON.parse(JSON.stringify(existing.filter || {})) } : emptyFilter();
-  const name = h('input', { type: 'text', class: 'inp wide', value: existing?.name || '', placeholder: t('lists.auto.ph'), 'aria-label': t('lists.name') });
+  const name = h('input', { type: 'text', class: 'inp wide', value: existing ? store.listName(existing) : '', placeholder: t('lists.auto.ph'), 'aria-label': t('lists.name') });
   const body = h('div', { class: 'ab-body' });
   const count = h('p', { class: 'ab-count' });
   const draw = () => {
@@ -143,7 +161,7 @@ export function autoBuilder(existing = null, done = null) {
     h('div', { class: 'row end' }, h('button', { class: 'btn primary', onclick: () => {
       const n = name.value.trim() || filterSummary(f) || t('lists.auto');
       const filter = JSON.parse(JSON.stringify(f));
-      if (existing) { store.updateList(existing.uid, x => { x.name = n; x.filter = filter; }); m.close(); done && done(); }
+      if (existing) { store.updateList(existing.uid, x => { x.filter = filter; }); store.renameList(existing.uid, n); m.close(); done && done(); }
       else { const l = store.createList(n, { auto: true, filter }); m.close(); location.hash = '#/listas/' + encodeURIComponent(l.uid); }
     } }, t('save')))), { wide: true });
   setTimeout(() => name.focus(), 50);

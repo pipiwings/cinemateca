@@ -300,7 +300,14 @@ export function createList(name, { auto = false, filter = null } = {}) {
   return rec;
 }
 export function updateList(u, fn) { return update(u, fn); }
-export function renameList(u, name) { return update(u, l => { l.name = name; }); }
+// Nombre de una lista: texto (en el idioma de la interfaz) o { es, en }. Se muestra según el idioma.
+export function renameList(u, name) {
+  return update(u, l => {
+    if (typeof name === 'string') { l.name = name; if (l.names) l.names = { ...l.names, [settings.uiLang]: name }; }
+    else { l.names = { es: name.es, en: name.en }; l.name = name[settings.uiLang] || name.es; }
+  });
+}
+export function listName(l) { return l?.names?.[settings.uiLang] || l?.name || ''; }
 export function deleteList(u) { return update(u, l => { l.deleted = true; }); }
 export function listsOf(wu) { return listLists().filter(l => !l.auto && (l.items || []).includes(wu)); }
 export function addToList(lu, wu) { return update(lu, l => { l.items = l.items || []; if (!l.items.includes(wu)) l.items.push(wu); }); }

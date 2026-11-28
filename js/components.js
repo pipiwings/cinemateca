@@ -65,15 +65,15 @@ function listMenu(anchor, uid, ensure, onChange) {
     try {
       const w = await ensure();
       if (!w) return;
-      if (inIt) { store.removeFromList(l.uid, w.uid); toast(t('lists.removed', { l: l.name })); }
-      else { store.addToList(l.uid, w.uid); toast(t('lists.added', { l: l.name })); }
+      if (inIt) { store.removeFromList(l.uid, w.uid); toast(t('lists.removed', { l: store.listName(l) })); }
+      else { store.addToList(l.uid, w.uid); toast(t('lists.added', { l: store.listName(l) })); }
       onChange && onChange();
     } catch (e) { toast(t('err.generic') + ': ' + e.message, 'bad'); }
   };
   const manual = store.listLists().filter(l => !l.auto);
   const menu = h('div', { class: 'popmenu listmenu', role: 'menu' },
     h('div', { class: 'pm-h' }, t('lists.add.t')),
-    manual.map(l => { const inIt = (l.items || []).includes(uid); return h('button', { role: 'menuitemcheckbox', 'aria-checked': String(inIt), class: inIt ? 'on' : '', onclick: () => toggle(l, inIt) }, h('span', { class: 'lm-c' }, inIt ? '✓' : ''), l.name); }),
+    manual.map(l => { const inIt = (l.items || []).includes(uid); return h('button', { role: 'menuitemcheckbox', 'aria-checked': String(inIt), class: inIt ? 'on' : '', onclick: () => toggle(l, inIt) }, h('span', { class: 'lm-c' }, inIt ? '✓' : ''), store.listName(l)); }),
     h('button', { role: 'menuitem', class: 'lm-new', onclick: async () => { menu.remove(); const name = await askText(t('lists.new'), '', t('lists.name.ph')); if (name) toggle(store.createList(name), false); } }, '+ ', t('lists.newfrom')));
   document.body.appendChild(menu);
   const r = anchor.getBoundingClientRect();
@@ -85,7 +85,7 @@ function listMenu(anchor, uid, ensure, onChange) {
 // Listas a mano en las que está la obra (enlaces).
 export function listChips(uid) {
   const ls = store.listsOf(uid);
-  return ls.length ? ls.map(l => h('a', { class: 'st st-list', href: '#/listas/' + encodeURIComponent(l.uid) }, '≡ ' + l.name)) : null;
+  return ls.length ? ls.map(l => h('a', { class: 'st st-list', href: '#/listas/' + encodeURIComponent(l.uid) }, '≡ ' + store.listName(l))) : null;
 }
 
 export function ratingBadge(r) {
