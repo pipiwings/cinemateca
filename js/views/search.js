@@ -10,6 +10,7 @@ const S = {
   q: '', type: 'all', page: 1, res: null, people: [], totalPages: 0,
   ex: { mediaType: 'movie', withGenres: [], withoutGenres: [], genreMode: 'all', keywords: [], keywordMode: 'any', yearFrom: '', yearTo: '', provider: '', sort: 'popularity.desc', minVote: '' },
   exRes: null, exPage: 1, exTotal: 0, scroll: 0,
+  forYou: null, fyShift: 0, fyLoading: null,
 };
 
 export async function addFromBasic(b, status) {
@@ -125,6 +126,7 @@ let providerCache = {};
 async function renderExplore(el) {
   clear(el);
   const f = S.ex;
+  forYouRow(el);
   const panel = h('div', { class: 'explore' });
   const out = h('div', { class: 'explore-res' });
   el.appendChild(panel); el.appendChild(out);
@@ -213,7 +215,52 @@ async function renderExplore(el) {
   } }, t('more')));
 }
 
-export function resetExploreCaches() { genreCache = { movie: [], tv: [] }; providerCache = {}; S.exRes = null; S.res = null; }
+// ---------- Para vos ----------
+// Sugerencias de TMDB a partir de lo que la persona puntuó 8 o más, sin lo que ya está en la colección.
+async function forYou(shift) {
+  const rated = store.listWorks().filter(w => w.tmdbId && w.rating >= 8)
+    .sort((a, b) => b.rating - a.rating || (b.addedAt || 0) - (a.addedAt || 0));
+  if (!rated.length) return [];
+  // Cada día, y con «Otras», se toman otras obras de referencia.
+  const n = Math.min(8, rated.length);
+  const start = ((Math.floor(Date.now() / 864e5) + shift * 3) * n) % rated.length;
+  const seeds = Array.from({ length: n }, (_, i) => rated[(start + i) % rated.length]);
+  const lists = await Promise.all(seeds.map(w => tmdb.similar(w.mediaType, w.tmdbId).catch(() => ({ results: [] }))));
+  const score = new Map();
+  lists.forEach((l, si) => l.results.slice(0, 20).forEach((b, i) => {
+    if (store.findWork(b.mediaType, b.tmdbId)) return;
+    const k = b.mediaType + ':' + b.tmdbId;
+    const cur = score.get(k) || { b, s: 0, why: store.displayTitle(seeds[si]) };
+    cur.s += 1 - i / 25;
+    score.set(k, cur);
+  }));
+  return [...score.values()].sort((a, b) => b.s - a.s).slice(0, 20);
+}
+
+function forYouRow(el) {
+  if (!store.listWorks().some(w => w.tmdbId && w.rating >= 8)) return;
+  const box = h('section', { class: 'foryou' });
+  el.appendChild(box);
+  const draw = () => {
+    clear(box);
+    box.appendChild(h('div', { class: 'res-h' },
+      h('div', null, h('h2', null, t('foryou.title')), h('small', { class: 'muted' }, t('foryou.h'))),
+      h('button', { class: 'btn small ghost', onclick: () => { S.fyShift++; S.forYou = null; draw(); } }, icon('sync'), t('foryou.more'))));
+    if (!S.forYou) {
+      box.appendChild(spinner());
+      const shift = S.fyShift;
+      if (S.fyLoading?.shift !== shift) S.fyLoading = { shift, p: forYou(shift) };
+      S.fyLoading.p.then(r => { if (shift !== S.fyShift) return; S.forYou = r; if (box.isConnected) draw(); });
+      return;
+    }
+    if (!S.forYou.length) { box.appendChild(h('p', { class: 'muted small' }, t('foryou.none'))); return; }
+    box.appendChild(h('div', { class: 'fy-row' }, S.forYou.map(x =>
+      h('div', { class: 'fy-item' }, card(x.b), h('small', { class: 'fy-why' }, t('foryou.why', { t: x.why }))))));
+  };
+  draw();
+}
+
+export function resetExploreCaches() { genreCache = { movie: [], tv: [] }; providerCache = {}; S.exRes = null; S.res = null; S.forYou = null; S.fyLoading = null; }
 
 function keySetup(done) {
   const inp = h('input', { type: 'text', class: 'inp wide', placeholder: t('key.ph'), 'aria-label': t('key.label'), autocomplete: 'off', spellcheck: false });
