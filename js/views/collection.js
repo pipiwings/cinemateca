@@ -51,9 +51,18 @@ export function applyFilter(list, f = F) {
     if (f.unrated && w.rating) return false;
     if (f.rMin && !(w.rating >= Number(f.rMin))) return false;
     if (f.rMax && !(w.rating <= Number(f.rMax))) return false;
-    if (q && !store.searchText(w).includes(q)) return false;
+    if (q && !store.searchText(w).includes(q) && !themeMatch(w, q)) return false;
     return true;
   });
+}
+
+// Temas de TMDB de la obra (en inglés): coinciden sólo palabras completas, para no ensuciar las búsquedas por título.
+// «zombies» también encuentra el tema «zombie».
+function themeMatch(w, q) {
+  const kws = w.data?.keywords;
+  if (!kws?.length || q.length < 3) return false;
+  const qs = [...new Set([q, q.replace(/s$/, ''), q.replace(/es$/, '')])].filter(x => x.length >= 3);
+  return kws.some(k => { const s = ' ' + norm(k).replace(/[^a-z0-9]+/g, ' ') + ' '; return qs.some(x => s.includes(' ' + x + ' ')); });
 }
 
 export function sortWorks(list, how = F.sort) {
@@ -120,7 +129,9 @@ export function render(root) {
   if (F.selecting) root.appendChild(h('div', { class: 'selbar' },
     h('span', { id: 'selcount' }), h('button', { class: 'btn small', onclick: () => { current().forEach(w => F.selected.add(w.uid)); drawList(); } }, t('select.all')),
     h('button', { class: 'btn small', onclick: () => { F.selected.clear(); drawList(); } }, t('select.none')),
-    h('button', { class: 'btn small primary', onclick: () => openPrint({ works: store.listWorks().filter(w => F.selected.has(w.uid)), kind: 'cards' }) }, icon('print'), t('print.cards'))));
+    h('button', { class: 'btn small primary', onclick: () => bulkTag(drawList) }, t('bulk.tag')),
+    h('button', { class: 'btn small primary', onclick: () => bulkList() }, icon('list'), t('bulk.list')),
+    h('button', { class: 'btn small', onclick: () => openPrint({ works: store.listWorks().filter(w => F.selected.has(w.uid)), kind: 'cards' }) }, icon('print'), t('print.cards'))));
 
   function drawList() {
     const items = current();
@@ -255,6 +266,51 @@ function exportMenu(anchor) {
   menu.style.left = Math.max(8, Math.min(window.innerWidth - 240, r.right - 240 + window.scrollX)) + 'px';
   menu.style.top = (r.bottom + window.scrollY + 4) + 'px';
   setTimeout(() => document.addEventListener('click', function off(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', off); } }), 0);
+}
+
+// ---------- Acciones sobre las obras seleccionadas ----------
+function selectedWorks() {
+  const sel = store.listWorks().filter(w => F.selected.has(w.uid));
+  if (!sel.length) toast(t('select.first'), 'bad');
+  return sel;
+}
+
+// Agregar una etiqueta (existente o nueva) a todas las seleccionadas.
+function bulkTag(redraw) {
+  const sel = selectedWorks(); if (!sel.length) return;
+  const apply = name => {
+    name = (name || '').trim().replace(/\s+/g, ' '); if (!name) return;
+    const tag = [...store.tagCounts().keys()].find(k => tagAliases(k).some(a => norm(a) === norm(name))) || name;
+    let n = 0;
+    for (const w of sel) if (!(w.tags || []).includes(tag)) { store.update(w.uid, x => { x.tags = [...(x.tags || []), tag]; }); n++; }
+    m.close(); toast(t('bulk.tagged', { t: tagLabel(tag), n })); redraw();
+  };
+  const inp = h('input', { type: 'text', class: 'inp wide', placeholder: t('bulk.tag.new'), 'aria-label': t('bulk.tag.new') });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') apply(inp.value); });
+  const tags = [...store.tagCounts().keys()].sort((a, b) => tagLabel(a).localeCompare(tagLabel(b), settings.uiLang));
+  const m = modal(h('div', { class: 'bulk' },
+    h('h2', null, t('bulk.tag')),
+    h('p', { class: 'muted small' }, t('bulk.tag.h', { n: sel.length })),
+    tags.length ? h('div', { class: 'chips' }, tags.map(k => h('button', { class: 'chip tag', onclick: () => apply(k) }, tagLabel(k)))) : null,
+    inp,
+    h('div', { class: 'row end' }, h('button', { class: 'btn primary', onclick: () => apply(inp.value) }, t('add')))));
+}
+
+// Agregar todas las seleccionadas a una lista a mano (existente o nueva).
+function bulkList() {
+  const sel = selectedWorks(); if (!sel.length) return;
+  const apply = l => {
+    const ids = sel.map(w => w.uid);
+    store.updateList(l.uid, x => { x.items = x.items || []; for (const u of ids) if (!x.items.includes(u)) x.items.push(u); });
+    m.close(); toast(t('lists.added', { l: store.listName(l) }));
+  };
+  const manual = store.listLists().filter(l => !l.auto);
+  const m = modal(h('div', { class: 'bulk' },
+    h('h2', null, t('bulk.list')),
+    h('p', { class: 'muted small' }, t('bulk.list.h', { n: sel.length })),
+    h('div', { class: 'bulk-lists' },
+      manual.map(l => h('button', { class: 'btn', onclick: () => apply(l) }, icon('list'), store.listName(l))),
+      h('button', { class: 'btn ghost', onclick: async () => { const name = await askText(t('lists.new'), '', t('lists.name.ph')); if (name) apply(store.createList(name)); } }, '+ ', t('lists.new')))));
 }
 
 // Gestión de etiquetas: renombrar o fusionar en toda la colección.
