@@ -119,7 +119,8 @@ export function ratingControl(current, onPick, { small = false } = {}) {
 }
 
 // Editor de etiquetas / géneros personales con autocompletado.
-export function tokenEditor(values, suggestions, onChange, { placeholder = '', cls = '' } = {}) {
+export function tokenEditor(values, suggestions, onChange, { placeholder = '', cls = '', label = v => v, aliases = v => [v] } = {}) {
+  const same = (s, q) => aliases(s).some(a => norm(a) === q);
   let vals = [...values];
   const box = h('div', { class: 'tokens ' + cls });
   const input = h('input', { type: 'text', placeholder, 'aria-label': placeholder, autocomplete: 'off' });
@@ -127,14 +128,14 @@ export function tokenEditor(values, suggestions, onChange, { placeholder = '', c
   const render = () => {
     [...box.querySelectorAll('.token')].forEach(x => x.remove());
     for (const v of vals) {
-      box.insertBefore(h('span', { class: 'token' }, v,
-        h('button', { class: 'token-x', 'aria-label': t('remove') + ' ' + v, onclick: () => { vals = vals.filter(x => x !== v); render(); onChange(vals); } }, '×')), input);
+      box.insertBefore(h('span', { class: 'token' }, label(v),
+        h('button', { class: 'token-x', 'aria-label': t('remove') + ' ' + label(v), onclick: () => { vals = vals.filter(x => x !== v); render(); onChange(vals); } }, '×')), input);
     }
   };
   const add = v => {
     v = v.trim().replace(/\s+/g, ' ');
     if (!v) return;
-    const existing = suggestions().find(s => norm(s) === norm(v));
+    const existing = suggestions().find(s => same(s, norm(v)));
     if (existing) v = existing;
     if (!vals.includes(v)) { vals.push(v); render(); onChange(vals); }
     input.value = ''; list.innerHTML = '';
@@ -143,9 +144,9 @@ export function tokenEditor(values, suggestions, onChange, { placeholder = '', c
     const q = norm(input.value);
     list.innerHTML = '';
     if (!q) return;
-    const opts = suggestions().filter(s => !vals.includes(s) && norm(s).includes(q)).slice(0, 8);
-    for (const o of opts) list.appendChild(h('button', { class: 'sug', onmousedown: e => { e.preventDefault(); add(o); } }, o));
-    if (!opts.some(o => norm(o) === q)) list.appendChild(h('button', { class: 'sug new', onmousedown: e => { e.preventDefault(); add(input.value); } }, t('tags.create', { v: input.value.trim() })));
+    const opts = suggestions().filter(s => !vals.includes(s) && aliases(s).some(a => norm(a).includes(q))).slice(0, 8);
+    for (const o of opts) list.appendChild(h('button', { class: 'sug', onmousedown: e => { e.preventDefault(); add(o); } }, label(o)));
+    if (!opts.some(o => same(o, q))) list.appendChild(h('button', { class: 'sug new', onmousedown: e => { e.preventDefault(); add(input.value); } }, t('tags.create', { v: input.value.trim() })));
   };
   input.addEventListener('input', showSug);
   input.addEventListener('keydown', e => {

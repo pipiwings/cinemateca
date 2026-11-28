@@ -3,7 +3,7 @@ import { h, clear, icon, debounce, toast, today, fmtDate, fmtDateTime, uid as mk
 import { t } from '../i18n.js';
 import * as tmdb from '../tmdb.js';
 import * as store from '../store.js';
-import { settings } from '../settings.js';
+import { settings, tagLabel, tagAliases } from '../settings.js';
 import { availability, searchUrlFor, PLATFORMS } from '../watch.js';
 import { rewatchChip, rewatchButton, similarLink, listButton, listChips } from '../components.js';
 import { poster, statusControl, ratingControl, tokenEditor, countrySelect, section, errorBox, spinner, typeLabel, statusChip, ratingBadge } from '../components.js';
@@ -204,7 +204,7 @@ function personalSection(ctx) {
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('notes'), saved), ta));
 
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('tags'), h('small', { class: 'muted' }, t('tags.hint'))),
-    tokenEditor(w.tags || [], () => [...store.tagCounts().keys()], v => store.update(ctx.w.uid, x => { x.tags = v; }), { placeholder: t('tags.ph'), cls: 'tags' })));
+    tokenEditor(w.tags || [], () => [...store.tagCounts().keys()], v => store.update(ctx.w.uid, x => { x.tags = v; }), { placeholder: t('tags.ph'), cls: 'tags', label: tagLabel, aliases: tagAliases })));
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('genres')),
     tokenEditor(w.genres || [], () => [...new Set([...store.genreCounts().keys(), ...ctx.data.genres.map(g => g.name)])], v => store.update(ctx.w.uid, x => { x.genres = v; }), { placeholder: t('genres.ph'), cls: 'genres' })));
 

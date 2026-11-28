@@ -364,6 +364,9 @@ body { overflow-x: clip; }
 .tm-row { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; }
 .tm-row .inp { flex: 1; }
 .tm-sec { margin: 14px 0 6px; }
+.tm-f { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; }
+.tm-f .inp { flex: 1; min-width: 0; }
+@media (max-width: 640px) { .tm-tag { flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--line); } .tm-tag .tm-f { flex-basis: 100%; } }
 
 /* ---------- Ajustes ---------- */
 .set-sec { border-top: 1px solid var(--line); padding: 16px 0; max-width: 860px; }

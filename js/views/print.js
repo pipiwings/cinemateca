@@ -4,7 +4,7 @@ import { h, clear, icon, fmtDate, toast } from '../util.js';
 import { t } from '../i18n.js';
 import * as tmdb from '../tmdb.js';
 import * as store from '../store.js';
-import { settings, setSetting } from '../settings.js';
+import { settings, setSetting, tagLabel } from '../settings.js';
 import { relLabel } from './detail.js';
 
 let job = null;
@@ -176,7 +176,7 @@ function composeCard(compose, w) {
       blocks.push(h('div', { class: 'bk-view' }, h('span', { class: 'bk-vd' }, fmtDate(v.date, settings.uiLang)), v.note ? h('span', { class: 'bk-vn' }, v.note) : null));
     }
   }
-  const cls = [[t('genres'), w.genres], [t('tags'), w.tags]].filter(([, v]) => v?.length);
+  const cls = [[t('genres'), w.genres], [t('tags'), (w.tags || []).map(tagLabel)]].filter(([, v]) => v?.length);
   if (cls.length) blocks.push(h('dl', { class: 'bk-cls' }, cls.map(([k, v]) => [h('dt', null, k), h('dd', null, v.join(' · '))])));
   if (isTv && d.seasons?.length) {
     blocks.push(h('div', { class: 'p-h', 'data-keep': 'next' }, t('seasons')));
@@ -258,8 +258,9 @@ function composeIndex(compose, j) {
   } else if (j.by === 'genres' || j.by === 'tags') {
     const groups = new Map();
     for (const w of works) for (const g of w[j.by] || []) { if (!groups.has(g)) groups.set(g, []); groups.get(g).push(w); }
-    for (const g of [...groups.keys()].sort((a, b) => a.localeCompare(b, settings.uiLang))) {
-      blocks.push(head(g + `  (${groups.get(g).length})`));
+    const lab = j.by === 'tags' ? tagLabel : g => g;
+    for (const g of [...groups.keys()].sort((a, b) => lab(a).localeCompare(lab(b), settings.uiLang))) {
+      blocks.push(head(lab(g) + `  (${groups.get(g).length})`));
       groups.get(g).sort(byTitle).forEach(w => blocks.push(entry(w)));
     }
     const none = works.filter(w => !(w[j.by] || []).length);

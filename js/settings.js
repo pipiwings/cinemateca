@@ -16,6 +16,7 @@ const DEFAULTS = {
   printImages: true,
   supabaseUrl: '',
   supabaseAnon: '',
+  tagNames: {},            // nombre opcional de cada etiqueta en cada idioma: { etiqueta: { es, en } }
   updatedAt: 0,
 };
 
@@ -39,6 +40,10 @@ export function syncableSettings() {
   for (const k of Object.keys(DEFAULTS)) if (!LOCAL_ONLY.includes(k)) o[k] = settings[k];
   return o;
 }
+
+// Etiquetas: se guardan con un nombre fijo y se muestran en el idioma de la interfaz, si se tradujeron.
+export function tagLabel(tag) { return settings.tagNames?.[tag]?.[settings.uiLang] || tag; }
+export function tagAliases(tag) { const n = settings.tagNames?.[tag] || {}; return [...new Set([tag, n.es, n.en].filter(Boolean))]; }
 
 export const COUNTRIES = [
   ['AR', 'Argentina'], ['US', 'Estados Unidos / United States'], ['MX', 'México'], ['ES', 'España'],

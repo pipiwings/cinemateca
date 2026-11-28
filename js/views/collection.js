@@ -2,7 +2,7 @@
 import { h, clear, icon, debounce, norm, toast, modal, fmtDate } from '../util.js';
 import { t } from '../i18n.js';
 import * as store from '../store.js';
-import { settings } from '../settings.js';
+import { settings, setSetting, tagLabel, tagAliases } from '../settings.js';
 import { rewatchChip, rewatchButton, similarLink, listButton, listChips, askText } from '../components.js';
 import { poster, statusChip, ratingBadge, ratingControl, statusControl, typeLabel } from '../components.js';
 import { openPrint } from './print.js';
@@ -74,8 +74,9 @@ export function filterSummary(f = F) {
   if (f.status !== 'all') parts.push(t('status.' + f.status));
   if (f.type !== 'all') parts.push(t('ctype.' + f.type));
   for (const field of ['genres', 'tags']) {
-    if (f.inc[field].length) parts.push(f.inc[field].join(f.mode[field] === 'all' ? ' + ' : ' / '));
-    if (f.exc[field].length) parts.push(t('without') + ' ' + f.exc[field].join(', '));
+    const lab = field === 'tags' ? tagLabel : x => x;
+    if (f.inc[field].length) parts.push(f.inc[field].map(lab).join(f.mode[field] === 'all' ? ' + ' : ' / '));
+    if (f.exc[field].length) parts.push(t('without') + ' ' + f.exc[field].map(lab).join(', '));
   }
   if (f.yearFrom || f.yearTo) parts.push(`${f.yearFrom || '…'}–${f.yearTo || '…'}`);
   if (f.rMin || f.rMax) parts.push(`${t('rating.short')} ${f.rMin || 1}–${f.rMax || 10}`);
@@ -172,7 +173,7 @@ function row(w, redraw) {
       h('div', { class: 'cx-info' },
         h('div', { class: 'small muted' }, [store.displayOriginal(w) !== title ? store.displayOriginal(w) : null, store.displayDirectors(w), store.displayCountries(w), store.displayRuntime(w) ? store.displayRuntime(w) + ' min' : null].filter(Boolean).join(' · ')),
         h('p', { class: 'cx-ov' }, clip(store.displayOverview(w), 320)),
-        (w.genres?.length || w.tags?.length) ? h('div', { class: 'chips' }, (w.genres || []).map(g => h('span', { class: 'chip g' }, g)), (w.tags || []).map(x => h('span', { class: 'chip tag' }, x))) : null,
+        (w.genres?.length || w.tags?.length) ? h('div', { class: 'chips' }, (w.genres || []).map(g => h('span', { class: 'chip g' }, g)), (w.tags || []).map(x => h('span', { class: 'chip tag' }, tagLabel(x)))) : null,
         w.views?.length ? h('div', { class: 'small muted' }, t('views') + ': ' + w.views.map(v => fmtDate(v.date, settings.uiLang)).join(', ')) : null,
         store.listsOf(w.uid).length ? h('div', { class: 'cx-lists' }, listChips(w.uid)) : null,
         w.notes ? h('p', { class: 'cx-notes' }, clip(w.notes, 280)) : null,
@@ -202,14 +203,15 @@ export function filterPanel(rerender, f = F) {
   const panel = h('div', { class: 'fpanel' });
   const triChips = (field, counts) => {
     const wrap = h('div', { class: 'chips' });
-    for (const [name, n] of counts) {
+    const lab = field === 'tags' ? tagLabel : x => x;
+    for (const [name, n] of [...counts].sort((a, b) => lab(a[0]).localeCompare(lab(b[0]), settings.uiLang))) {
       const st = f.inc[field].includes(name) ? 'inc' : f.exc[field].includes(name) ? 'exc' : '';
       wrap.appendChild(h('button', { class: 'chip tri ' + st + (field === 'tags' ? ' tag' : ''), title: t('chip.tri'), onclick: () => {
         if (st === '') f.inc[field].push(name);
         else if (st === 'inc') { f.inc[field] = f.inc[field].filter(x => x !== name); f.exc[field].push(name); }
         else f.exc[field] = f.exc[field].filter(x => x !== name);
         rerender();
-      } }, st === 'exc' ? '− ' : st === 'inc' ? '+ ' : '', name, h('small', null, ' ' + n)));
+      } }, st === 'exc' ? '− ' : st === 'inc' ? '+ ' : '', lab(name), h('small', null, ' ' + n)));
     }
     if (f.inc[field].length > 1) wrap.appendChild(h('button', { class: 'chip mode', onclick: () => { f.mode[field] = f.mode[field] === 'all' ? 'any' : 'all'; rerender(); } }, t('mode.' + f.mode[field])));
     if (!counts.size) wrap.appendChild(h('span', { class: 'muted small' }, t('none.yet')));
@@ -261,6 +263,11 @@ function tagManager() {
     [...content.querySelectorAll('.tm-row, .tm-sec')].forEach(x => x.remove());
     for (const [field, counts] of [['tags', store.tagCounts()], ['genres', store.genreCounts()]]) {
       content.appendChild(h('div', { class: 'tm-sec ex-l' }, t(field)));
+      if (field === 'tags') {
+        if (counts.size) content.appendChild(h('p', { class: 'tm-row small muted' }, t('tags.trhint')));
+        for (const [name, n] of counts) content.appendChild(tagRow(name, n, draw));
+        continue;
+      }
       for (const [name, n] of counts) {
         const inp = h('input', { type: 'text', class: 'inp', value: name });
         content.appendChild(h('div', { class: 'tm-row' }, inp, h('small', { class: 'muted' }, n),
@@ -271,6 +278,39 @@ function tagManager() {
   };
   draw();
   modal(content, { onClose: () => rootEl && render(rootEl) });
+}
+
+// Una etiqueta con su nombre en español y en inglés. Si un nombre coincide con otra etiqueta, se fusionan.
+function tagRow(name, n, redraw) {
+  const names = settings.tagNames?.[name] || {};
+  const es = h('input', { type: 'text', class: 'inp', value: names.es || name, 'aria-label': 'Español' });
+  const en = h('input', { type: 'text', class: 'inp', value: names.en || name, 'aria-label': 'English' });
+  const save = () => {
+    let vEs = es.value.trim().replace(/\s+/g, ' '), vEn = en.value.trim().replace(/\s+/g, ' ');
+    if (!vEs && !vEn) return;
+    vEs = vEs || vEn; vEn = vEn || vEs;
+    const all = { ...(settings.tagNames || {}) };
+    const other = [...store.tagCounts().keys()].find(k => k !== name && tagAliases(k).some(a => norm(a) === norm(vEs) || norm(a) === norm(vEn)));
+    if (other) {
+      if (!confirm(t('tags.mergeconfirm', { a: tagLabel(name), b: tagLabel(other) }))) return;
+      store.renameTag(name, other);
+      delete all[name];
+    } else if (vEs === name && vEn === name) delete all[name];
+    else all[name] = { es: vEs, en: vEn };
+    setSetting({ tagNames: all });
+    toast(t('saved')); redraw();
+  };
+  return h('div', { class: 'tm-row tm-tag' },
+    h('label', { class: 'tm-f' }, h('small', { class: 'muted' }, 'ES'), es),
+    h('label', { class: 'tm-f' }, h('small', { class: 'muted' }, 'EN'), en),
+    h('small', { class: 'muted' }, n),
+    h('button', { class: 'btn small', onclick: save }, t('save')),
+    h('button', { class: 'icon-btn small', 'aria-label': t('remove'), onclick: () => {
+      if (!confirm(t('tags.delconfirm', { t: tagLabel(name), n }))) return;
+      store.renameTag(name, '');
+      const all = { ...(settings.tagNames || {}) }; delete all[name]; setSetting({ tagNames: all });
+      redraw();
+    } }, icon('trash')));
 }
 
 // Ficha manual para obras que no figuran en TMDB.

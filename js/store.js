@@ -1,7 +1,7 @@
 // Modelo de la colección: obras, relaciones, etiquetas, identificadores permanentes.
 import { db } from './db.js';
 import { Emitter, uid as mkid, norm } from './util.js';
-import { settings } from './settings.js';
+import { settings, tagAliases } from './settings.js';
 
 export const events = new Emitter();
 const works = new Map();   // uid -> obra
@@ -136,7 +136,7 @@ export function searchText(w) {
   return norm([
     w.code, displayTitle(w), d.originalTitle, d.apiTitle, w.edits?.originalTitle,
     ...Object.values(d.translations || {}).map(t => t.title), ...(d.alt || []).map(a => a.title),
-    ...(d.directors || []), ...(d.cast || []).map(c => c.name), ...(w.tags || []), ...(w.genres || []), displayYear(w),
+    ...(d.directors || []), ...(d.cast || []).map(c => c.name), ...(w.tags || []).flatMap(tagAliases), ...(w.genres || []), displayYear(w),
   ].filter(Boolean).join(' | '));
 }
 
