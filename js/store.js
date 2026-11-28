@@ -2,6 +2,7 @@
 import { db } from './db.js';
 import { Emitter, uid as mkid, norm } from './util.js';
 import { settings, tagAliases } from './settings.js';
+import { unifyGenres, genreAliases } from './genres.js';
 
 export const events = new Emitter();
 const works = new Map();   // uid -> obra
@@ -22,6 +23,19 @@ export async function init() {
     else if (it.kind === 'rel') rels.set(it.uid, it);
     else if (it.kind === 'list') lists.set(it.uid, it);
   }
+  unifyAllGenres();
+}
+
+// Géneros guardados de una sola forma (ver genres.js). Corrige las obras agregadas antes o desde otro dispositivo.
+// Sólo en este dispositivo y sin cambiar la fecha de modificación, para no pisar cambios más nuevos de otro dispositivo.
+function unifyAllGenres() {
+  const fixed = [];
+  for (const w of works.values()) {
+    if (w.deleted || !w.genres?.length) continue;
+    const u = unifyGenres(w.genres);
+    if (u.join('|') !== w.genres.join('|')) { w.genres = u; fixed.push(w); }
+  }
+  if (fixed.length) db.putMany('items', fixed).catch(e => console.error(e));
 }
 
 function persist(rec) {
@@ -57,7 +71,7 @@ export function addWork(data, status = null) {
     code: prev?.code || nextCode(prefixFor(data.mediaType, data.isDoc)),   // un código dado de baja se reutiliza para la misma obra
     mediaType: data.mediaType, tmdbId: data.tmdbId || null,
     status, rating: null, views: [], notes: '', tags: [],
-    genres: (data.genres || []).map(g => g.name),
+    genres: unifyGenres((data.genres || []).map(g => g.name)),
     edits: {}, images: [], seasons: {},
     data, addedAt: Date.now(), deleted: false,
   };
@@ -136,7 +150,7 @@ export function searchText(w) {
   return norm([
     w.code, displayTitle(w), d.originalTitle, d.apiTitle, w.edits?.originalTitle,
     ...Object.values(d.translations || {}).map(t => t.title), ...(d.alt || []).map(a => a.title),
-    ...(d.directors || []), ...(d.cast || []).map(c => c.name), ...(w.tags || []).flatMap(tagAliases), ...(w.genres || []), displayYear(w),
+    ...(d.directors || []), ...(d.cast || []).map(c => c.name), ...(w.tags || []).flatMap(tagAliases), ...(w.genres || []).flatMap(genreAliases), displayYear(w),
   ].filter(Boolean).join(' | '));
 }
 
@@ -322,7 +336,7 @@ export async function mergeRemote(records) {
     changed.push(rec);
   }
   resolveCodeCollisions(changed);
-  if (changed.length) { await db.putMany('items', changed); events.emit('change', null); }
+  if (changed.length) { await db.putMany('items', changed); unifyAllGenres(); events.emit('change', null); }
   return changed.length;
 }
 

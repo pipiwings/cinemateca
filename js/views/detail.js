@@ -4,6 +4,7 @@ import { t } from '../i18n.js';
 import * as tmdb from '../tmdb.js';
 import * as store from '../store.js';
 import { settings, tagLabel, tagAliases } from '../settings.js';
+import { unifyGenres, genreLabel, genreAliases } from '../genres.js';
 import { availability, searchUrlFor, PLATFORMS } from '../watch.js';
 import { rewatchChip, rewatchButton, similarLink, listButton, listChips } from '../components.js';
 import { poster, statusControl, ratingControl, tokenEditor, countrySelect, section, errorBox, spinner, typeLabel, statusChip, ratingBadge } from '../components.js';
@@ -68,7 +69,7 @@ function draw(ctx) {
       h('div', { class: 'd-meta' }, meta),
       (w ? store.displayDirectors(w) : data.directors.join(', ')) ? h('div', { class: 'd-dir' }, h('span', { class: 'muted' }, isTv ? t('creators') + ' ' : t('directedby') + ' '), w ? store.displayDirectors(w) : data.directors.join(', ')) : null,
       isTv ? h('div', { class: 'd-meta' }, [data.networks?.join(', '), data.tvStatus && t('tvstatus.' + data.tvStatus, {}, data.tvStatus), data.seasons?.length && t('seasons.n', { n: data.seasons.length })].filter(Boolean).join(' · ')) : null,
-      h('div', { class: 'chips' }, data.genres.map(g => h('span', { class: 'chip g' }, g.name))),
+      h('div', { class: 'chips' }, unifyGenres(data.genres.map(g => g.name)).map(g => h('span', { class: 'chip g' }, genreLabel(g)))),
       data.vote ? h('div', { class: 'public' }, h('span', { class: 'public-v' }, data.vote.toFixed(1)), h('span', { class: 'muted' }, ` TMDB · ${data.votes.toLocaleString()} ${t('votes')}`)) : null,
       h('div', { class: 'd-actions' },
         h('div', { class: 'status-row' },
@@ -206,7 +207,7 @@ function personalSection(ctx) {
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('tags'), h('small', { class: 'muted' }, t('tags.hint'))),
     tokenEditor(w.tags || [], () => [...store.tagCounts().keys()], v => store.update(ctx.w.uid, x => { x.tags = v; }), { placeholder: t('tags.ph'), cls: 'tags', label: tagLabel, aliases: tagAliases })));
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('genres')),
-    tokenEditor(w.genres || [], () => [...new Set([...store.genreCounts().keys(), ...ctx.data.genres.map(g => g.name)])], v => store.update(ctx.w.uid, x => { x.genres = v; }), { placeholder: t('genres.ph'), cls: 'genres' })));
+    tokenEditor(w.genres || [], () => [...new Set([...store.genreCounts().keys(), ...unifyGenres(ctx.data.genres.map(g => g.name))])], v => store.update(ctx.w.uid, x => { x.genres = unifyGenres(v); }), { placeholder: t('genres.ph'), cls: 'genres', label: genreLabel, aliases: genreAliases })));
 
   wrap.appendChild(relationsBlock(ctx));
   return wrap;

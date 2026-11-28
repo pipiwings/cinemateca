@@ -3,6 +3,7 @@ import { h, clear, icon, debounce, norm, toast, modal, fmtDate } from '../util.j
 import { t } from '../i18n.js';
 import * as store from '../store.js';
 import { settings, setSetting, tagLabel, tagAliases } from '../settings.js';
+import { genreLabel } from '../genres.js';
 import { rewatchChip, rewatchButton, similarLink, listButton, listChips, askText } from '../components.js';
 import { poster, statusChip, ratingBadge, ratingControl, statusControl, typeLabel } from '../components.js';
 import { openPrint } from './print.js';
@@ -74,7 +75,7 @@ export function filterSummary(f = F) {
   if (f.status !== 'all') parts.push(t('status.' + f.status));
   if (f.type !== 'all') parts.push(t('ctype.' + f.type));
   for (const field of ['genres', 'tags']) {
-    const lab = field === 'tags' ? tagLabel : x => x;
+    const lab = field === 'tags' ? tagLabel : genreLabel;
     if (f.inc[field].length) parts.push(f.inc[field].map(lab).join(f.mode[field] === 'all' ? ' + ' : ' / '));
     if (f.exc[field].length) parts.push(t('without') + ' ' + f.exc[field].map(lab).join(', '));
   }
@@ -173,7 +174,7 @@ function row(w, redraw) {
       h('div', { class: 'cx-info' },
         h('div', { class: 'small muted' }, [store.displayOriginal(w) !== title ? store.displayOriginal(w) : null, store.displayDirectors(w), store.displayCountries(w), store.displayRuntime(w) ? store.displayRuntime(w) + ' min' : null].filter(Boolean).join(' · ')),
         h('p', { class: 'cx-ov' }, clip(store.displayOverview(w), 320)),
-        (w.genres?.length || w.tags?.length) ? h('div', { class: 'chips' }, (w.genres || []).map(g => h('span', { class: 'chip g' }, g)), (w.tags || []).map(x => h('span', { class: 'chip tag' }, tagLabel(x)))) : null,
+        (w.genres?.length || w.tags?.length) ? h('div', { class: 'chips' }, (w.genres || []).map(g => h('span', { class: 'chip g' }, genreLabel(g))), (w.tags || []).map(x => h('span', { class: 'chip tag' }, tagLabel(x)))) : null,
         w.views?.length ? h('div', { class: 'small muted' }, t('views') + ': ' + w.views.map(v => fmtDate(v.date, settings.uiLang)).join(', ')) : null,
         store.listsOf(w.uid).length ? h('div', { class: 'cx-lists' }, listChips(w.uid)) : null,
         w.notes ? h('p', { class: 'cx-notes' }, clip(w.notes, 280)) : null,
@@ -203,7 +204,7 @@ export function filterPanel(rerender, f = F) {
   const panel = h('div', { class: 'fpanel' });
   const triChips = (field, counts) => {
     const wrap = h('div', { class: 'chips' });
-    const lab = field === 'tags' ? tagLabel : x => x;
+    const lab = field === 'tags' ? tagLabel : genreLabel;
     for (const [name, n] of [...counts].sort((a, b) => lab(a[0]).localeCompare(lab(b[0]), settings.uiLang))) {
       const st = f.inc[field].includes(name) ? 'inc' : f.exc[field].includes(name) ? 'exc' : '';
       wrap.appendChild(h('button', { class: 'chip tri ' + st + (field === 'tags' ? ' tag' : ''), title: t('chip.tri'), onclick: () => {
@@ -269,10 +270,10 @@ function tagManager() {
         continue;
       }
       for (const [name, n] of counts) {
-        const inp = h('input', { type: 'text', class: 'inp', value: name });
+        const inp = h('input', { type: 'text', class: 'inp', value: genreLabel(name) });
         content.appendChild(h('div', { class: 'tm-row' }, inp, h('small', { class: 'muted' }, n),
-          h('button', { class: 'btn small', onclick: () => { if (inp.value.trim() && inp.value !== name) { store.renameTag(name, inp.value.trim(), field); toast(t('saved')); draw(); } } }, t('rename')),
-          h('button', { class: 'icon-btn small', 'aria-label': t('remove'), onclick: () => { if (confirm(t('tags.delconfirm', { t: name, n }))) { store.renameTag(name, '', field); draw(); } } }, icon('trash'))));
+          h('button', { class: 'btn small', onclick: () => { if (inp.value.trim() && inp.value !== genreLabel(name)) { store.renameTag(name, inp.value.trim(), field); toast(t('saved')); draw(); } } }, t('rename')),
+          h('button', { class: 'icon-btn small', 'aria-label': t('remove'), onclick: () => { if (confirm(t('tags.delconfirm', { t: genreLabel(name), n }))) { store.renameTag(name, '', field); draw(); } } }, icon('trash'))));
       }
     }
   };
