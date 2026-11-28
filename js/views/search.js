@@ -136,6 +136,11 @@ async function renderExplore(el) {
   } catch (e) { el.appendChild(errorBox(e, () => renderExplore(el))); return; }
 
   const rerun = () => { S.exRes = null; S.exPage = 1; renderExplore(el); };
+  // En el teléfono los filtros quedan plegados detrás de un botón que indica cuántos hay puestos.
+  const active = f.withGenres.length + f.withoutGenres.length + f.keywords.length + (f.yearFrom || f.yearTo ? 1 : 0) + (f.provider ? 1 : 0);
+  if (S.exOpen) panel.classList.add('open');
+  const toggle = h('button', { class: 'btn small ex-toggle' + (active ? ' on' : ''), 'aria-expanded': String(!!S.exOpen), onclick: () => { S.exOpen = !S.exOpen; panel.classList.toggle('open', S.exOpen); toggle.setAttribute('aria-expanded', String(S.exOpen)); } },
+    t('filters') + (active ? ` · ${active}` : ''));
 
   panel.appendChild(h('div', { class: 'ex-row' },
     h('span', { class: 'ex-l' }, t('explore.title')),
@@ -143,10 +148,12 @@ async function renderExplore(el) {
     h('select', { class: 'sel', 'aria-label': t('sort'), onchange: e => { f.sort = e.target.value; rerun(); } },
       [['popularity.desc', 'sort.popular'], ['vote_average.desc', 'sort.vote'], [f.mediaType === 'movie' ? 'primary_release_date.desc' : 'first_air_date.desc', 'sort.newest'], [f.mediaType === 'movie' ? 'primary_release_date.asc' : 'first_air_date.asc', 'sort.oldest']]
         .map(([v, k]) => h('option', { value: v, selected: f.sort === v }, t(k)))),
+    toggle,
+    active ? h('button', { class: 'link small ex-clear', onclick: () => { Object.assign(f, { withGenres: [], withoutGenres: [], keywords: [], yearFrom: '', yearTo: '', provider: '' }); rerun(); } }, t('filters.clear')) : null,
   ));
 
   // Géneros: tocar alterna incluir → excluir → neutro.
-  panel.appendChild(h('div', { class: 'ex-row wrap' },
+  panel.appendChild(h('div', { class: 'ex-row wrap ex-more' },
     h('span', { class: 'ex-l' }, t('genres')),
     genreCache[f.mediaType].map(g => {
       const st = f.withGenres.includes(g.id) ? 'inc' : f.withoutGenres.includes(g.id) ? 'exc' : '';
@@ -168,7 +175,7 @@ async function renderExplore(el) {
     const list = await tmdb.searchKeywords(kwInput.value).catch(() => []);
     for (const k of list) kwSug.appendChild(h('button', { class: 'sug', onclick: () => { if (!f.keywords.some(x => x.id === k.id)) f.keywords.push({ id: k.id, name: k.name }); rerun(); } }, k.name));
   }, 300));
-  panel.appendChild(h('div', { class: 'ex-row wrap' },
+  panel.appendChild(h('div', { class: 'ex-row wrap ex-more' },
     h('span', { class: 'ex-l' }, t('explore.themes')),
     f.keywords.map(k => h('span', { class: 'chip inc' }, k.name, h('button', { class: 'token-x', onclick: () => { f.keywords = f.keywords.filter(x => x.id !== k.id); rerun(); } }, '×'))),
     f.keywords.length > 1 ? h('button', { class: 'chip mode', onclick: () => { f.keywordMode = f.keywordMode === 'all' ? 'any' : 'all'; rerun(); } }, t('mode.' + f.keywordMode)) : null,
@@ -177,7 +184,7 @@ async function renderExplore(el) {
 
   const yr = (k) => h('input', { type: 'number', class: 'inp num', min: 1890, max: 2100, value: f[k], placeholder: k === 'yearFrom' ? t('from') : t('to'), 'aria-label': t(k === 'yearFrom' ? 'from' : 'to'), onchange: e => { f[k] = e.target.value; rerun(); } });
   const provs = providerCache[f.mediaType + settings.country] || [];
-  panel.appendChild(h('div', { class: 'ex-row wrap' },
+  panel.appendChild(h('div', { class: 'ex-row wrap ex-more' },
     h('span', { class: 'ex-l' }, t('years')), yr('yearFrom'), h('span', { class: 'muted' }, '–'), yr('yearTo'),
     h('span', { class: 'ex-l' }, t('explore.platform')),
     h('select', { class: 'sel', 'aria-label': t('explore.platform'), onchange: e => { f.provider = e.target.value; rerun(); } },
