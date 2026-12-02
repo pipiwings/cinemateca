@@ -218,6 +218,13 @@ export async function discover(mediaType, f, page = 1) {
   if (f.sort === 'vote_average.desc') p['vote_count.gte'] = 200;
   if (f.provider) { p.with_watch_providers = f.provider; p.watch_region = settings.country; p.with_watch_monetization_types = 'flatrate|free|ads|rent|buy'; }
   if (f.lang) p.with_original_language = f.lang;
+  // Sólo lo actual: películas estrenadas desde «since»; series con capítulos emitidos desde «since».
+  if (f.since) {
+    const today = new Date().toISOString().slice(0, 10);
+    if (mediaType === 'movie') { p['primary_release_date.gte'] = f.since; p['primary_release_date.lte'] = today; }
+    else { p['air_date.gte'] = f.since; p['air_date.lte'] = today; }
+  }
+  if (f.minVotes) p['vote_count.gte'] = f.minVotes;
   const d = await c(`d:${mediaType}:${JSON.stringify(p)}`, 6 * H, () => get(`/discover/${mediaType}`, p));
   return { works: (d.results || []).map(r => basic(r, mediaType)), page: d.page, totalPages: d.total_pages };
 }

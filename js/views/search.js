@@ -307,7 +307,12 @@ async function loadTop() {
     const prov = provs.find(x => p.re.test(x.provider_name) && !/channel|with ads|amazon video|store/i.test(x.provider_name))
       || provs.find(x => p.re.test(x.provider_name));
     if (!prov) return null;
-    const res = await Promise.all(['movie', 'tv'].map(mt => tmdb.discover(mt, { provider: prov.provider_id }).catch(() => ({ works: [] }))));
+    // Lo actual: películas del último año y medio y series con capítulos de los últimos cuatro meses.
+    const ago = days => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
+    const res = await Promise.all([
+      tmdb.discover('movie', { provider: prov.provider_id, since: ago(540), minVotes: 20 }),
+      tmdb.discover('tv', { provider: prov.provider_id, since: ago(120), minVotes: 10 }),
+    ].map(p => p.catch(() => ({ works: [] }))));
     const works = res.flatMap(r => r.works).filter(w => w.poster).sort((a, b) => b.popularity - a.popularity).slice(0, 5);
     return works.length ? { id: prov.provider_id, name: p.name, logo: prov.logo_path, works } : null;
   }));
