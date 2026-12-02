@@ -172,6 +172,21 @@ textarea { background: var(--bg2); border: 1px solid var(--line2); border-radius
 .fy-item .rcard { flex: 1; }
 .fy-why { color: var(--mut); font-size: 11.5px; line-height: 1.3; margin-top: 4px; }
 @media (max-width: 480px) { .fy-item { flex-basis: 136px; } }
+.top { margin-bottom: 22px; }
+.top .res-h small { display: block; }
+.top-row { display: flex; gap: 22px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x mandatory; }
+.top-col { flex: 0 0 min(320px, 84vw); scroll-snap-align: start; min-width: 0; }
+.top-head { display: flex; align-items: center; gap: 12px; width: 100%; background: none; border: 0; padding: 0 0 12px; margin-bottom: 14px;
+  border-bottom: 3px solid var(--line2); text-align: left; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; font-size: 15px; }
+.top-head img { width: 34px; height: 34px; border-radius: 8px; }
+.top-head:hover { border-bottom-color: var(--acc); }
+.top-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.top-it { display: grid; grid-template-columns: 78px auto 1fr; align-items: center; gap: 14px; text-decoration: none; }
+.top-it .poster { width: 78px; border-radius: 6px; overflow: hidden; }
+.top-n { font-size: 40px; font-weight: 800; color: var(--line2); line-height: 1; min-width: 1.1em; }
+.top-t { font-weight: 600; font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.top-in { display: block; font-weight: 400; color: var(--seen); margin-top: 3px; }
+.top-it.in .poster { opacity: .55; }
 .ex-toggle, .ex-clear { display: none; }
 @media (max-width: 720px) {
   .ex-toggle, .ex-clear { display: inline-flex; }

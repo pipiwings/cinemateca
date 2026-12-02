@@ -6,12 +6,14 @@ import * as store from '../store.js';
 import { settings, setSetting } from '../settings.js';
 import { resultCard, errorBox, spinner, countrySelect, poster } from '../components.js';
 import { genresFromIds } from '../genres.js';
+import { PLATFORMS } from '../watch.js';
 
 const S = {
   q: '', type: 'all', page: 1, res: null, people: [], totalPages: 0,
   ex: { mediaType: 'movie', withGenres: [], withoutGenres: [], genreMode: 'all', keywords: [], keywordMode: 'any', yearFrom: '', yearTo: '', provider: '', sort: 'popularity.desc', minVote: '' },
   exRes: null, exPage: 1, exTotal: 0, scroll: 0,
   forYou: null, fyShift: 0, fyLoading: null,
+  top: null, topKey: '', topLoading: null,
 };
 
 export async function addFromBasic(b, status) {
@@ -128,6 +130,7 @@ async function renderExplore(el) {
   clear(el);
   const f = S.ex;
   forYouRow(el);
+  topRow(el);
   const panel = h('div', { class: 'explore' });
   const out = h('div', { class: 'explore-res' });
   el.appendChild(panel); el.appendChild(out);
@@ -291,7 +294,65 @@ function forYouRow(el) {
   draw();
 }
 
-export function resetExploreCaches() { genreCache = { movie: [], tv: [] }; providerCache = {}; S.exRes = null; S.res = null; S.forYou = null; S.fyLoading = null; }
+// ---------- Lo más visto en cada plataforma (al estilo de los rankings de JustWatch) ----------
+const DEFAULT_PLATFORMS = ['netflix', 'prime', 'disney', 'max'];
+
+function topKey() { return settings.country + ':' + ((settings.myPlatforms || []).length ? settings.myPlatforms : DEFAULT_PLATFORMS).join(','); }
+
+async function loadTop() {
+  const ids = (settings.myPlatforms || []).length ? settings.myPlatforms : DEFAULT_PLATFORMS;
+  const provs = await tmdb.regionProviders('movie', settings.country);
+  const cols = await Promise.all(ids.map(async id => {
+    const p = PLATFORMS.find(x => x.id === id);
+    if (!p) return null;
+    // La variante principal (no «con anuncios», canales dentro de otra plataforma ni tiendas de alquiler).
+    const prov = provs.find(x => p.re.test(x.provider_name) && !/channel|with ads|amazon video|store/i.test(x.provider_name))
+      || provs.find(x => p.re.test(x.provider_name));
+    if (!prov) return null;
+    const res = await Promise.all(['movie', 'tv'].map(mt => tmdb.discover(mt, { provider: prov.provider_id }).catch(() => ({ works: [] }))));
+    const works = res.flatMap(r => r.works).filter(w => w.poster).sort((a, b) => b.popularity - a.popularity).slice(0, 5);
+    return works.length ? { id: prov.provider_id, name: p.name, logo: prov.logo_path, works } : null;
+  }));
+  return cols.filter(Boolean);
+}
+
+function topRow(el) {
+  const box = h('section', { class: 'top' });
+  el.appendChild(box);
+  const key = topKey();
+  if (S.topKey !== key) { S.top = null; S.topLoading = null; S.topKey = key; }
+  box.appendChild(h('div', { class: 'res-h' },
+    h('div', null, h('h2', null, t('top.title')), h('small', { class: 'muted' }, t('top.h')))));
+  if (!S.top) {
+    box.appendChild(spinner());
+    if (!S.topLoading) S.topLoading = loadTop();
+    S.topLoading.then(r => { if (S.topKey !== key) return; S.top = r; if (box.isConnected) { const n = h('div'); topRow(n); box.replaceWith(n.firstChild); } })
+      .catch(() => { if (box.isConnected) box.remove(); S.topLoading = null; });
+    return;
+  }
+  if (!S.top.length) { box.remove(); return; }
+  box.appendChild(h('div', { class: 'top-row' }, S.top.map(col =>
+    h('div', { class: 'top-col' },
+      h('button', { class: 'top-head', title: t('top.all'), onclick: () => openProviderInExplore(col.id) },
+        col.logo ? h('img', { src: tmdb.img(col.logo, 'w92'), alt: '' }) : null, h('span', null, col.name)),
+      h('ol', { class: 'top-list' }, col.works.map((b, i) => {
+        const inCol = store.findWork(b.mediaType, b.tmdbId);
+        const title = inCol ? store.displayTitle(inCol) : b.title;
+        return h('li', null, h('a', { class: 'top-it' + (inCol ? ' in' : ''), href: `#/t/${b.mediaType}/${b.tmdbId}` },
+          poster(b.poster, 'w154', title),
+          h('span', { class: 'top-n' }, String(i + 1)),
+          h('span', { class: 'top-t' }, title, inCol ? h('small', { class: 'top-in' }, '✓ ' + t('top.in')) : null)));
+      }))))));
+}
+
+function openProviderInExplore(id) {
+  Object.assign(S.ex, { mediaType: 'movie', provider: String(id), withGenres: [], withoutGenres: [], keywords: [] });
+  S.exRes = null;
+  render(rootRef);
+  document.querySelector('.explore')?.scrollIntoView({ behavior: 'smooth' });
+}
+
+export function resetExploreCaches() { genreCache = { movie: [], tv: [] }; providerCache = {}; S.exRes = null; S.res = null; S.forYou = null; S.fyLoading = null; S.top = null; S.topLoading = null; S.topKey = ''; }
 
 function keySetup(done) {
   const inp = h('input', { type: 'text', class: 'inp wide', placeholder: t('key.ph'), 'aria-label': t('key.label'), autocomplete: 'off', spellcheck: false });
