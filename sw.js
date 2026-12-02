@@ -1,4 +1,4 @@
-﻿// CINEMATECA Â· service worker: la aplicaciÃ³n abre sin conexiÃ³n; las imÃ¡genes de TMDB quedan en cachÃ©.
+// CINEMATECA Â· service worker: la aplicaciÃ³n abre sin conexiÃ³n; las imÃ¡genes de TMDB quedan en cachÃ©.
 const VERSION = 'cinemateca-v25';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/print.css', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/util.js', 'js/i18n.js', 'js/settings.js', 'js/genres.js', 'js/db.js', 'js/store.js', 'js/tmdb.js', 'js/watch.js', 'js/sync.js', 'js/components.js',
