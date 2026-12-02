@@ -3,7 +3,8 @@ import { h, clear, icon, toast, modal } from '../util.js';
 import { t } from '../i18n.js';
 import * as store from '../store.js';
 import { poster, statusChip, rewatchChip, ratingBadge, typeLabel, askText } from '../components.js';
-import { applyFilter, sortWorks, filterSummary, filterPanel, emptyFilter } from './collection.js';
+import { applyFilter, sortWorks, filterSummary, filterPanel, emptyFilter, openTag } from './collection.js';
+import { tagLabel, settings } from '../settings.js';
 import { openPrint } from './print.js';
 
 const ui = { hideSeen: false };
@@ -26,8 +27,24 @@ export function render(root) {
     h('div', { class: 'row' },
       h('button', { class: 'btn primary', onclick: newManual }, icon('plus'), t('lists.new')),
       h('button', { class: 'btn', onclick: () => autoBuilder() }, icon('filter'), t('lists.newauto')))));
-  if (!all.length) { root.appendChild(h('p', { class: 'empty' }, t('lists.empty'))); return; }
-  root.appendChild(h('div', { class: 'lgrid' }, all.map(listCard)));
+  if (!all.length) root.appendChild(h('p', { class: 'empty' }, t('lists.empty')));
+  else root.appendChild(h('div', { class: 'lgrid' }, all.map(listCard)));
+  // Etiquetas como punto de partida: cada una se abre como una lista más.
+  const tags = [...store.tagCounts()].sort((a, b) => tagLabel(a[0]).localeCompare(tagLabel(b[0]), settings.uiLang));
+  if (tags.length) {
+    root.appendChild(h('div', { class: 'lists-head tags-head' }, h('h2', null, t('tags.section')), h('p', { class: 'muted small' }, t('tags.section.h'))));
+    root.appendChild(h('div', { class: 'lgrid' }, tags.map(([tag]) => tagCard(tag))));
+  }
+}
+
+function tagCard(tag) {
+  const ws = store.listWorks().filter(w => (w.tags || []).includes(tag));
+  const posters = ws.map(store.displayPoster).filter(Boolean).slice(0, 4);
+  return h('a', { class: 'lcard tcard', href: '#/c', onclick: e => { e.preventDefault(); openTag(tag); } },
+    h('div', { class: 'lc-posters' }, posters.length ? posters.map(p => poster(p, 'w154')) : h('div', { class: 'lc-ph' }, '#')),
+    h('div', { class: 'lc-body' },
+      h('b', null, '# ' + tagLabel(tag)),
+      h('small', { class: 'muted' }, [t('lists.n', { n: ws.length }), t('lists.seen', { s: seenCount(ws), n: ws.length })].join(' · '))));
 }
 
 function listCard(l) {

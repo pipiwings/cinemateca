@@ -1,5 +1,6 @@
 // Ficha detallada de una obra: datos cinematográficos, dónde verla, información personal, series, relaciones.
 import { h, clear, icon, debounce, toast, today, fmtDate, fmtDateTime, uid as mkid, modal, norm } from '../util.js';
+import { openTag } from './collection.js';
 import { t } from '../i18n.js';
 import * as tmdb from '../tmdb.js';
 import * as store from '../store.js';
@@ -210,7 +211,7 @@ function personalSection(ctx) {
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('notes'), saved), ta));
 
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('tags'), h('small', { class: 'muted' }, t('tags.hint'))),
-    tokenEditor(w.tags || [], () => [...store.tagCounts().keys()], v => store.update(ctx.w.uid, x => { x.tags = v; }), { placeholder: t('tags.ph'), cls: 'tags', label: tagLabel, aliases: tagAliases })));
+    tokenEditor(w.tags || [], () => [...store.tagCounts().keys()], v => store.update(ctx.w.uid, x => { x.tags = v; }), { placeholder: t('tags.ph'), cls: 'tags', label: tagLabel, aliases: tagAliases, onOpen: openTag })));
   wrap.appendChild(h('div', { class: 'pfield' }, h('div', { class: 'pf-l' }, t('genres')),
     tokenEditor(w.genres || [], () => [...new Set([...store.genreCounts().keys(), ...unifyGenres(ctx.data.genres.map(g => g.name))])], v => store.update(ctx.w.uid, x => { x.genres = unifyGenres(v); }), { placeholder: t('genres.ph'), cls: 'genres', label: genreLabel, aliases: genreAliases })));
 

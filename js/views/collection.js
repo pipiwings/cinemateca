@@ -21,6 +21,13 @@ export function emptyFilter() {
   return { status: 'all', q: '', type: 'all', inc: { genres: [], tags: [] }, exc: { genres: [], tags: [] }, mode: { genres: 'all', tags: 'all' },
     yearFrom: '', yearTo: '', rMin: '', rMax: '', unrated: false, sort: 'title' };
 }
+// Abre la colección mostrando sólo las obras con una etiqueta (desde una ficha o desde Listas).
+export function openTag(tag) {
+  Object.assign(F, { status: 'all', q: '', type: 'all', inc: { genres: [], tags: [tag] }, exc: { genres: [], tags: [] },
+    yearFrom: '', yearTo: '', rMin: '', rMax: '', unrated: false, shown: 80, open: new Set(), showFilters: false });
+  if (location.hash === '#/c') window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/c';
+}
+
 const filterOf = f => JSON.parse(JSON.stringify(Object.fromEntries(Object.keys(emptyFilter()).map(k => [k, f[k]]))));
 
 async function saveAsList() {
@@ -185,7 +192,7 @@ function row(w, redraw) {
       h('div', { class: 'cx-info' },
         h('div', { class: 'small muted' }, [store.displayOriginal(w) !== title ? store.displayOriginal(w) : null, store.displayDirectors(w), store.displayCountries(w), store.displayRuntime(w) ? store.displayRuntime(w) + ' min' : null].filter(Boolean).join(' · ')),
         h('p', { class: 'cx-ov' }, clip(store.displayOverview(w), 320)),
-        (w.genres?.length || w.tags?.length) ? h('div', { class: 'chips' }, (w.genres || []).map(g => h('span', { class: 'chip g' }, genreLabel(g))), (w.tags || []).map(x => h('span', { class: 'chip tag' }, tagLabel(x)))) : null,
+        (w.genres?.length || w.tags?.length) ? h('div', { class: 'chips' }, (w.genres || []).map(g => h('span', { class: 'chip g' }, genreLabel(g))), (w.tags || []).map(x => h('button', { class: 'chip tag', title: t('tags.open'), onclick: e => { e.stopPropagation(); openTag(x); } }, tagLabel(x)))) : null,
         w.views?.length ? h('div', { class: 'small muted' }, t('views') + ': ' + w.views.map(v => fmtDate(v.date, settings.uiLang)).join(', ')) : null,
         store.listsOf(w.uid).length ? h('div', { class: 'cx-lists' }, listChips(w.uid)) : null,
         w.notes ? h('p', { class: 'cx-notes' }, clip(w.notes, 280)) : null,

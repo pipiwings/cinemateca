@@ -119,7 +119,7 @@ export function ratingControl(current, onPick, { small = false } = {}) {
 }
 
 // Editor de etiquetas / géneros personales con autocompletado.
-export function tokenEditor(values, suggestions, onChange, { placeholder = '', cls = '', label = v => v, aliases = v => [v] } = {}) {
+export function tokenEditor(values, suggestions, onChange, { placeholder = '', cls = '', label = v => v, aliases = v => [v], onOpen = null } = {}) {
   const same = (s, q) => aliases(s).some(a => norm(a) === q);
   let vals = [...values];
   const box = h('div', { class: 'tokens ' + cls });
@@ -128,7 +128,7 @@ export function tokenEditor(values, suggestions, onChange, { placeholder = '', c
   const render = () => {
     [...box.querySelectorAll('.token')].forEach(x => x.remove());
     for (const v of vals) {
-      box.insertBefore(h('span', { class: 'token' }, label(v),
+      box.insertBefore(h('span', { class: 'token' }, onOpen ? h('button', { class: 'token-open', title: t('tags.open'), onclick: () => onOpen(v) }, label(v)) : label(v),
         h('button', { class: 'token-x', 'aria-label': t('remove') + ' ' + label(v), onclick: () => { vals = vals.filter(x => x !== v); render(); onChange(vals); } }, '×')), input);
     }
   };
