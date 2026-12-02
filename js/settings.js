@@ -10,6 +10,7 @@ const DEFAULTS = {
   country: 'AR',           // país de catálogos de streaming
   tmdbKey: '',
   saKey: '',
+  topPlatforms: ['netflix', 'prime', 'disney', 'max'], // plataformas de «Lo más visto» en Buscar
   myPlatforms: [],         // plataformas donde buscar siempre, aunque JustWatch no las informe               // Streaming Availability (RapidAPI), opcional: enlaces directos
   printFormat: 'a5',       // a5 | a4x2
   printFlip: 'short',      // short | long

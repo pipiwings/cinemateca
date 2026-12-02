@@ -295,12 +295,10 @@ function forYouRow(el) {
 }
 
 // ---------- Lo más visto en cada plataforma (al estilo de los rankings de JustWatch) ----------
-const DEFAULT_PLATFORMS = ['netflix', 'prime', 'disney', 'max'];
-
-function topKey() { return settings.country + ':' + ((settings.myPlatforms || []).length ? settings.myPlatforms : DEFAULT_PLATFORMS).join(','); }
+function topKey() { return settings.country + ':' + (settings.topPlatforms || []).join(','); }
 
 async function loadTop() {
-  const ids = (settings.myPlatforms || []).length ? settings.myPlatforms : DEFAULT_PLATFORMS;
+  const ids = settings.topPlatforms || [];
   const provs = await tmdb.regionProviders('movie', settings.country);
   const cols = await Promise.all(ids.map(async id => {
     const p = PLATFORMS.find(x => x.id === id);
@@ -317,6 +315,7 @@ async function loadTop() {
 }
 
 function topRow(el) {
+  if (!(settings.topPlatforms || []).length) return;
   const box = h('section', { class: 'top' });
   el.appendChild(box);
   const key = topKey();

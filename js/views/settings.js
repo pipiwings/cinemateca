@@ -21,7 +21,8 @@ export function render(root) {
     row(t('settings.titles'), t('settings.titles.h'), sel('titleLang', TITLE_LANGS)),
     row(t('settings.overview'), t('settings.overview.h'), sel('overviewLang', [['es-AR', 'Español (Latinoamérica)'], ['es-ES', 'Español (España)'], ['en-US', 'English (US)'], ['original', 'Original']])),
     row(t('settings.country'), t('settings.country.h'), sel('country', COUNTRIES.map(([c, n]) => [c, `${c} · ${n}`]))),
-    row(t('settings.myplat'), t('settings.myplat.h'), platformChips()),
+    row(t('settings.topplat'), t('settings.topplat.h'), platformChips('topPlatforms')),
+    row(t('settings.myplat'), t('settings.myplat.h'), platformChips('myPlatforms')),
   ));
 
   const keyInp = h('input', { type: 'password', class: 'inp wide', value: settings.tmdbKey, autocomplete: 'off', spellcheck: false, 'aria-label': 'TMDB' });
@@ -90,16 +91,16 @@ function syncSection() {
   return sec;
 }
 
-// Mis plataformas: tocar para elegir o quitar.
-function platformChips() {
+// Elección de plataformas (para «Lo más visto» o para «Buscar también en»): tocar para elegir o quitar.
+function platformChips(key) {
   const wrap = h('div', { class: 'chips' });
   const draw = () => {
     clear(wrap);
-    const mine = settings.myPlatforms || [];
+    const mine = settings[key] || [];
     for (const p of PLATFORMS) {
       const on = mine.includes(p.id);
       wrap.appendChild(h('button', { class: 'chip' + (on ? ' inc' : ''), 'aria-pressed': String(on), onclick: () => {
-        setSetting({ myPlatforms: on ? mine.filter(x => x !== p.id) : [...mine, p.id] }); draw();
+        setSetting({ [key]: on ? mine.filter(x => x !== p.id) : [...mine, p.id] }); draw();
       } }, on ? '✓ ' : '', p.name));
     }
   };
