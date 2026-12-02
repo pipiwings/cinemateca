@@ -297,26 +297,57 @@ function forYouRow(el) {
 // ---------- Lo más visto en cada plataforma (al estilo de los rankings de JustWatch) ----------
 function topKey() { return settings.country + ':' + (settings.topPlatforms || []).join(','); }
 
-async function loadTop() {
-  const ids = settings.topPlatforms || [];
-  const provs = await tmdb.regionProviders('movie', settings.country);
-  const cols = await Promise.all(ids.map(async id => {
-    const p = PLATFORMS.find(x => x.id === id);
-    if (!p) return null;
-    // La variante principal (no «con anuncios», canales dentro de otra plataforma ni tiendas de alquiler).
-    const prov = provs.find(x => p.re.test(x.provider_name) && !/channel|with ads|amazon video|store/i.test(x.provider_name))
-      || provs.find(x => p.re.test(x.provider_name));
-    if (!prov) return null;
-    // Lo actual: películas del último año y medio y series con capítulos de los últimos cuatro meses.
-    const ago = days => new Date(Date.now() - days * 864e5).toISOString().slice(0, 10);
-    const res = await Promise.all([
-      tmdb.discover('movie', { provider: prov.provider_id, since: ago(540), minVotes: 20 }),
-      tmdb.discover('tv', { provider: prov.provider_id, since: ago(120), minVotes: 10 }),
-    ].map(p => p.catch(() => ({ works: [] }))));
-    const works = res.flatMap(r => r.works).filter(w => w.poster).sort((a, b) => b.popularity - a.popularity).slice(0, 5);
-    return works.length ? { id: prov.provider_id, name: p.name, logo: prov.logo_path, works } : null;
+// Se parte de las tendencias de la semana en TMDB (lo que la gente busca ahora) y se reparte según dónde está
+// cada título en el país. Quedan afuera los dibujos animados, lo infantil y los programas de TV (noticias,
+// entrevistas, realities, telenovelas), que inflan la popularidad sin ser lo que se está mirando.
+const TOP_SKIP = new Set([16, 10762, 10763, 10764, 10766, 10767]);
+const RENTAL_ONLY = new Set(['googleplay']);
+
+async function pool(items, n, fn) {
+  const out = new Array(items.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
+    while (i < items.length) { const k = i++; out[k] = await fn(items[k]).catch(() => null); }
   }));
-  return cols.filter(Boolean);
+  return out;
+}
+
+async function loadTop() {
+  const country = settings.country;
+  const plats = (settings.topPlatforms || []).map(id => PLATFORMS.find(x => x.id === id)).filter(Boolean);
+  const pages = await Promise.all(['movie', 'tv'].flatMap(mt => [1, 2, 3].map(pg => tmdb.trending(mt, pg).catch(() => []))));
+  const seen = new Set();
+  const cand = pages.flat()
+    .filter(w => w.poster && !w.genreIds.some(g => TOP_SKIP.has(g)))
+    .filter(w => { const k = w.mediaType + ':' + w.tmdbId; if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => a.rank - b.rank);
+  const where = await pool(cand, 8, w => tmdb.watchProviders(w.mediaType, w.tmdbId).then(r => r.all[country] || null));
+  const cols = plats.map(p => ({ p, logo: null, works: [] }));
+  cand.forEach((w, i) => {
+    const reg = where[i];
+    if (!reg) return;
+    for (const col of cols) {
+      if (col.works.length >= 5) continue;
+      const kinds = RENTAL_ONLY.has(col.p.id) ? ['rent', 'buy'] : ['flatrate', 'free', 'ads'];
+      const hit = kinds.flatMap(k => reg[k] || []).find(x => col.p.re.test(x.provider_name) && !/amazon video|store/i.test(x.provider_name));
+      if (hit) { col.works.push(w); col.logo = col.logo || hit.logo_path; col.id = col.id || hit.provider_id; }
+    }
+  });
+  // Plataformas chicas con pocos títulos en tendencia: se completan con lo más popular de los últimos dos años.
+  const provs = cols.some(c => c.works.length < 5) ? await tmdb.regionProviders('movie', country).catch(() => []) : [];
+  await Promise.all(cols.filter(c => c.works.length < 5).map(async col => {
+    const prov = provs.find(x => col.p.re.test(x.provider_name) && !/channel|with ads|amazon video|store/i.test(x.provider_name))
+      || provs.find(x => col.p.re.test(x.provider_name));
+    if (!prov) return;
+    col.id = col.id || prov.provider_id; col.logo = col.logo || prov.logo_path;
+    const f = { provider: prov.provider_id, yearFrom: new Date().getFullYear() - 2, minVotes: 20, withoutGenres: [...TOP_SKIP] };
+    const res = await Promise.all(['movie', 'tv'].map(mt => tmdb.discover(mt, f).catch(() => ({ works: [] }))));
+    const have = new Set(col.works.map(w => w.mediaType + ':' + w.tmdbId));
+    const extra = res.flatMap(r => r.works).filter(w => w.poster && !have.has(w.mediaType + ':' + w.tmdbId))
+      .sort((a, b) => b.popularity - a.popularity);
+    col.works.push(...extra.slice(0, 5 - col.works.length));
+  }));
+  return cols.filter(c => c.works.length).map(c => ({ id: c.id, name: c.p.name, logo: c.logo, works: c.works }));
 }
 
 function topRow(el) {

@@ -356,6 +356,13 @@ export async function similar(mediaType, id, page = 1) {
   return { results: out, totalPages: Math.min(10, Math.max(rec.total_pages || 0, sim.total_pages || 0)) };
 }
 
+// Tendencias de la semana en TMDB. «rank» conserva el puesto para mezclar películas y series.
+export async function trending(mediaType, page = 1) {
+  const lang = searchLang();
+  const d = await c(`tr:${mediaType}:${page}:${lang}`, 6 * H, () => get(`/trending/${mediaType}/week`, { language: lang, page }));
+  return (d.results || []).map((r, i) => ({ ...basic(r, mediaType), rank: (page - 1) * 20 + i }));
+}
+
 // Disponibilidad en plataformas (datos de JustWatch distribuidos por TMDB).
 export async function watchProviders(mediaType, id, { fresh = false } = {}) {
   const key = `tmdb:wp:${mediaType}:${id}`;
