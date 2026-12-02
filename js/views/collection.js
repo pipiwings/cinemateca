@@ -113,12 +113,12 @@ export function render(root) {
 
   const toolbar = h('div', { class: 'col-tools' },
     h('div', { class: 'search-box' }, icon('search'), q),
-    h('button', { class: 'icon-btn' + (F.showFilters ? ' on' : ''), title: t('filters'), 'aria-label': t('filters'), 'aria-expanded': String(F.showFilters), onclick: () => { F.showFilters = !F.showFilters; render(root); } }, icon('filter')),
+    h('button', { class: 'icon-btn' + (F.showFilters ? ' on' : ''), title: t('filters'), 'aria-label': t('filters'), 'aria-expanded': String(F.showFilters), onclick: () => { F.showFilters = !F.showFilters; render(root); } }, icon('filter'), h('span', null, t('tool.filters'))),
     h('select', { class: 'sel', 'aria-label': t('sort'), onchange: e => { F.sort = e.target.value; drawList(); } },
       ['added', 'title', 'year', 'yearAsc', 'rating', 'lastSeen', 'code'].map(k => h('option', { value: k, selected: F.sort === k }, t('csort.' + k)))),
-    h('button', { class: 'icon-btn' + (F.selecting ? ' on' : ''), title: t('select'), 'aria-label': t('select'), onclick: () => { F.selecting = !F.selecting; if (!F.selecting) F.selected.clear(); render(root); } }, icon('select')),
-    h('button', { class: 'icon-btn', title: t('export'), 'aria-label': t('export'), onclick: e => exportMenu(e.currentTarget) }, icon('print')),
-    h('button', { class: 'icon-btn', title: t('manual.add'), 'aria-label': t('manual.add'), onclick: manualAdd }, icon('plus')),
+    h('button', { class: 'icon-btn' + (F.selecting ? ' on' : ''), title: t('select'), 'aria-label': t('select'), onclick: () => { F.selecting = !F.selecting; if (!F.selecting) F.selected.clear(); render(root); } }, icon('select'), h('span', null, t('tool.select'))),
+    h('button', { class: 'icon-btn', title: t('export'), 'aria-label': t('export'), onclick: e => exportMenu(e.currentTarget) }, icon('print'), h('span', null, t('tool.print'))),
+    h('button', { class: 'icon-btn', title: t('manual.add'), 'aria-label': t('manual.add'), onclick: manualAdd }, icon('plus'), h('span', null, t('tool.add'))),
   );
 
   root.append(tabs, toolbar);
@@ -211,12 +211,19 @@ function progressMini(w) {
 
 function clip(s, n) { s = s || ''; return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, '') + '…' : s; }
 
+// Géneros propios de programas de TV, poco usados: van al final, detrás de «Más géneros».
+const MINOR_GENRES = new Set(['Infantil', 'Noticias', 'Política', 'Reality', 'Telenovela', 'Entrevistas', 'Película de TV']);
+let showMinor = false;
+
 export function filterPanel(rerender, f = F) {
   const panel = h('div', { class: 'fpanel' });
   const triChips = (field, counts) => {
     const wrap = h('div', { class: 'chips' });
     const lab = field === 'tags' ? tagLabel : genreLabel;
-    for (const [name, n] of [...counts].sort((a, b) => lab(a[0]).localeCompare(lab(b[0]), settings.uiLang))) {
+    const sorted = [...counts].sort((a, b) => lab(a[0]).localeCompare(lab(b[0]), settings.uiLang));
+    const minor = field === 'genres' ? sorted.filter(([g]) => MINOR_GENRES.has(g) && !f.inc.genres.includes(g) && !f.exc.genres.includes(g)) : [];
+    const shown = sorted.filter(x => !minor.includes(x)).concat(showMinor ? minor : []);
+    for (const [name, n] of shown) {
       const st = f.inc[field].includes(name) ? 'inc' : f.exc[field].includes(name) ? 'exc' : '';
       wrap.appendChild(h('button', { class: 'chip tri ' + st + (field === 'tags' ? ' tag' : ''), title: t('chip.tri'), onclick: () => {
         if (st === '') f.inc[field].push(name);
@@ -225,6 +232,7 @@ export function filterPanel(rerender, f = F) {
         rerender();
       } }, st === 'exc' ? '− ' : st === 'inc' ? '+ ' : '', lab(name), h('small', null, ' ' + n)));
     }
+    if (minor.length) wrap.appendChild(h('button', { class: 'chip more-g', onclick: () => { showMinor = !showMinor; rerender(); } }, showMinor ? t('genres.less') : t('genres.more', { n: minor.length })));
     if (f.inc[field].length > 1) wrap.appendChild(h('button', { class: 'chip mode', onclick: () => { f.mode[field] = f.mode[field] === 'all' ? 'any' : 'all'; rerender(); } }, t('mode.' + f.mode[field])));
     if (!counts.size) wrap.appendChild(h('span', { class: 'muted small' }, t('none.yet')));
     return wrap;

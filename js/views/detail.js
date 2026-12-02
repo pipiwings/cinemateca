@@ -131,7 +131,11 @@ function watchSection(ctx) {
       clear(body);
       const title = ctx.w ? store.displayOriginal(ctx.w) || store.displayTitle(ctx.w) : ctx.data.originalTitle;
       const localTitle = ctx.w ? store.displayTitle(ctx.w) : store.titleFor(ctx.data);
-      const groups = [['flatrate', 'watch.flatrate'], ['free', 'watch.free'], ['ads', 'watch.ads'], ['rent', 'watch.rent'], ['buy', 'watch.buy']];
+      // Alquiler y compra suelen ser las mismas tiendas: se muestran juntas, sin repetir.
+      const rb = [];
+      for (const p of [...a.groups.rent, ...a.groups.buy]) if (!rb.some(x => x.name === p.name)) rb.push(p);
+      a.groups.rentbuy = rb;
+      const groups = [['flatrate', 'watch.flatrate'], ['free', 'watch.free'], ['ads', 'watch.ads'], ['rentbuy', 'watch.rentbuy']];
       if (a.empty) body.appendChild(h('p', { class: 'watch-none' }, t('watch.none', { c: country })));
       for (const [k, label] of groups) {
         const list = a.groups[k];
@@ -153,15 +157,16 @@ function watchSection(ctx) {
       const q = encodeURIComponent(settings.titleLang === 'original' ? title : localTitle);
       body.appendChild((settings.myPlatforms || []).length
         ? (mine.length ? h('div', { class: 'wgroup also' }, h('div', { class: 'wg-t' }, t('watch.also')),
-            h('div', { class: 'also-b' }, mine.map(p => h('a', { class: 'btn small', href: p.url(q), target: '_blank', rel: 'noopener', title: t('watch.search.t') }, icon('search'), p.name))),
-            h('div', { class: 'muted small' }, t('watch.also.h'))) : h('span'))
+            h('div', { class: 'also-b' }, mine.map(p => h('a', { class: 'btn small', href: p.url(q), target: '_blank', rel: 'noopener', title: t('watch.also.h') }, icon('search'), p.name)))) : h('span'))
         : h('div', { class: 'muted small also-hint' }, t('watch.also.none'), ' ', h('a', { href: '#/ajustes' }, t('watch.also.set'))));
       body.appendChild(h('div', { class: 'watch-foot' },
         a.justwatchLink ? h('a', { href: a.justwatchLink, target: '_blank', rel: 'noopener' }, t('watch.alloptions')) : null,
         h('div', { class: 'muted small' }, t('watch.source'), ' · ', t('watch.checked', { d: fmtDateTime(a.fetchedAt, settings.uiLang) }), ' · ',
           h('button', { class: 'link', onclick: () => load(true) }, t('watch.refresh'))),
-        h('div', { class: 'muted small' }, a.deep ? t('watch.deep.on') : t('watch.deep.off')),
-        country !== settings.country || true ? h('div', { class: 'muted small' }, t('watch.disclaimer', { c: country })) : null,
+        h('details', { class: 'watch-info muted small' }, h('summary', null, 'ⓘ ', t('watch.info')),
+          h('p', null, t('watch.also.h')),
+          h('p', null, a.deep ? t('watch.deep.on') : t('watch.deep.off')),
+          h('p', null, t('watch.disclaimer', { c: country }))),
       ));
     } catch (e) { clear(body).appendChild(errorBox(e, () => load())); }
   };

@@ -166,7 +166,7 @@ export function countrySelect(value, onChange) {
 }
 
 // Tarjeta de resultado (búsqueda / exploración).
-export function resultCard(b, { onAdd } = {}) {
+export function resultCard(b, { onAdd, compact = false } = {}) {
   const inCol = store.findWork(b.mediaType, b.tmdbId);
   const href = `#/t/${b.mediaType}/${b.tmdbId}`;
   const title = inCol ? store.displayTitle(inCol) : (settings.titleLang === 'original' ? b.originalTitle || b.title : b.title);
@@ -183,9 +183,9 @@ export function resultCard(b, { onAdd } = {}) {
     h('div', { class: 'rcard-foot' },
       inCol ? h('span', { class: 'rcard-in' }, statusChip(inCol.status) || h('span', { class: 'st' }, t('status.none')), rewatchChip(inCol), ratingBadge(inCol.rating), h('span', { class: 'code' }, inCol.code))
         : h('button', { class: 'btn-add', onclick: e => { e.preventDefault(); quickAddMenu(e.currentTarget, b, onAdd); } }, icon('plus'), t('add')),
-      h('a', { class: 'btn-where', href: href + '?watch', title: t('watch.where') }, icon('play'), h('span', null, t('watch.short'))),
-      similarLink(b.mediaType, b.tmdbId, { cls: 'btn-where' }),
-      listButton(store.workUid(b.mediaType, b.tmdbId),
+      compact ? null : h('a', { class: 'btn-where', href: href + '?watch', title: t('watch.where') }, icon('play'), h('span', null, t('watch.short'))),
+      compact ? null : similarLink(b.mediaType, b.tmdbId, { cls: 'btn-where' }),
+      compact ? null : listButton(store.workUid(b.mediaType, b.tmdbId),
         async () => store.findWork(b.mediaType, b.tmdbId) || store.addWork(await tmdbDetails(b.mediaType, b.tmdbId), null),
         { cls: 'btn-where', onChange: () => card.replaceWith(resultCard(b, { onAdd })) }),
     ));

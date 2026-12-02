@@ -351,6 +351,13 @@ html, body { overflow-x: clip; }
 .cnt { font-size: 12px; color: var(--mut); font-variant-numeric: tabular-nums; }
 .col-tools { display: flex; gap: 6px; align-items: center; margin-bottom: 12px; }
 .col-tools .search-box { min-width: 0; }
+.col-tools .sel { flex: 1 1 0; min-width: 0; }
+.col-tools .icon-btn { width: auto; min-width: 44px; height: auto; padding: 4px 6px; display: inline-flex; flex-direction: column; gap: 2px; }
+.col-tools .icon-btn span { font-size: 10.5px; line-height: 1; }
+.chip.more-g { border-style: dashed; color: var(--mut); }
+.watch-info summary { cursor: pointer; list-style: none; }
+.watch-info summary::-webkit-details-marker { display: none; }
+.watch-info p { margin: 6px 0 0; }
 @media (max-width: 640px) { .col-tools { flex-wrap: wrap; } .col-tools .search-box { flex-basis: 100%; } }
 .fpanel { border: 1px solid var(--line); border-radius: 10px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 12px; }
 .frow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

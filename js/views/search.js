@@ -117,8 +117,8 @@ function moreButton(el, run) {
 }
 
 // Tarjeta que, al agregarse a la colección, se reemplaza sólo a sí misma.
-function card(b) {
-  const el = resultCard(b, { onAdd: async (b, s) => { await addFromBasic(b, s); el.replaceWith(card(b)); } });
+function card(b, compact = false) {
+  const el = resultCard(b, { compact, onAdd: async (b, s) => { await addFromBasic(b, s); el.replaceWith(card(b, compact)); } });
   return el;
 }
 
@@ -248,8 +248,9 @@ function genreTaste() {
 
 async function forYou(shift) {
   const top = w => w.tmdbId && w.rating >= 9;
-  let rated = store.listWorks().filter(top);
-  if (rated.length < 8) rated = store.listWorks().filter(w => w.tmdbId && w.rating >= 8);
+  const noDoc = w => !w.isDoc && !(w.genres || []).includes('Documental') && !w.data?.isDoc;
+  let rated = store.listWorks().filter(w => top(w) && noDoc(w));
+  if (rated.length < 8) rated = store.listWorks().filter(w => w.tmdbId && w.rating >= 8 && noDoc(w));
   rated.sort((a, b) => b.rating - a.rating || (b.addedAt || 0) - (a.addedAt || 0));
   if (!rated.length) return [];
   // Cada día, y con «Otras», se toman otras obras de referencia.
@@ -261,7 +262,7 @@ async function forYou(shift) {
   const score = new Map();
   lists.forEach((l, si) => l.slice(0, 20).forEach((b, i) => {
     if (store.findWork(b.mediaType, b.tmdbId)) return;
-    if (b.votes < (b.mediaType === 'tv' ? 80 : 200) || b.vote < 6.5) return;
+    if (b.votes < (b.mediaType === 'tv' ? 80 : 200) || b.vote < 6.5 || b.genreIds.includes(99)) return;
     const k = b.mediaType + ':' + b.tmdbId;
     const cur = score.get(k) || { b, s: 0, why: store.displayTitle(seeds[si]) };
     cur.s += 1 - i / 25;
@@ -289,7 +290,7 @@ function forYouRow(el) {
     }
     if (!S.forYou.length) { box.appendChild(h('p', { class: 'muted small' }, t('foryou.none'))); return; }
     box.appendChild(h('div', { class: 'fy-row' }, S.forYou.map(x =>
-      h('div', { class: 'fy-item' }, card(x.b), h('small', { class: 'fy-why' }, t('foryou.why', { t: x.why }))))));
+      h('div', { class: 'fy-item' }, card(x.b, true), h('small', { class: 'fy-why' }, t('foryou.why', { t: x.why }))))));
   };
   draw();
 }
