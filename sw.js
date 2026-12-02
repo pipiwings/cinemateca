@@ -1,5 +1,5 @@
-// CINEMATECA · service worker: la aplicación abre sin conexión; las imágenes de TMDB quedan en caché.
-const VERSION = 'cinemateca-v24';
+﻿// CINEMATECA Â· service worker: la aplicaciÃ³n abre sin conexiÃ³n; las imÃ¡genes de TMDB quedan en cachÃ©.
+const VERSION = 'cinemateca-v25';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/print.css', 'icons/icon.svg', 'icons/icon-192.png',
   'js/app.js', 'js/util.js', 'js/i18n.js', 'js/settings.js', 'js/genres.js', 'js/db.js', 'js/store.js', 'js/tmdb.js', 'js/watch.js', 'js/sync.js', 'js/components.js',
   'js/views/search.js', 'js/views/detail.js', 'js/views/collection.js', 'js/views/settings.js', 'js/views/print.js', 'js/views/import.js', 'js/views/lists.js'];
@@ -12,7 +12,7 @@ self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
   if (url.origin === location.origin) {
-    // Red primero, siempre revalidando con el servidor (para recibir actualizaciones); caché si no hay conexión.
+    // Red primero, siempre revalidando con el servidor (para recibir actualizaciones); cachÃ© si no hay conexiÃ³n.
     const fresh = e.request.mode === 'navigate' ? fetch(e.request.url, { cache: 'no-cache' }) : fetch(e.request, { cache: 'no-cache' });
     e.respondWith(fresh.then(r => { const cp = r.clone(); caches.open(VERSION).then(c => c.put(e.request, cp)); return r; })
       .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));

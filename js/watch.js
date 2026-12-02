@@ -19,6 +19,9 @@ export const PLATFORMS = [
   { id: 'crunchyroll', name: 'Crunchyroll', re: /crunchyroll/i, url: q => `https://www.crunchyroll.com/search?q=${q}` },
   { id: 'pluto', name: 'Pluto TV', re: /pluto/i, url: q => `https://pluto.tv/search/details?query=${q}` },
   { id: 'youtube', name: 'YouTube', re: /youtube/i, url: q => `https://www.youtube.com/results?search_query=${q}` },
+  { id: 'plex', name: 'Plex', re: /plex/i, url: q => `https://watch.plex.tv/search?query=${q}` },
+  // Runtime no acepta el título en la dirección: se abre su buscador vacío.
+  { id: 'runtime', name: 'Runtime', re: /runtime/i, url: () => 'https://www.runtime.tv/search' },
   { id: 'googleplay', name: 'Google Play', re: /google play/i, url: q => `https://play.google.com/store/search?q=${q}&c=movies` },
 ];
 
