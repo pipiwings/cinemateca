@@ -16,7 +16,8 @@ const view = h('main', { id: 'view' });
 let currentRoute = null;
 const scrollPos = new Map();
 let routeToken = 0;
-let freshNav = false;   // navegación desde la barra (empezar de nuevo) frente a «volver» (retomar)
+let freshNav = false;
+let pendingScroll = null; // posición que se está recuperando al volver   // navegación desde la barra (empezar de nuevo) frente a «volver» (retomar)
 if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
 function shell() {
@@ -79,7 +80,9 @@ async function route() {
   if (currentRoute !== null && !sameDetail) scrollPos.set(currentRoute, window.scrollY);
   currentRoute = raw;
   const token = ++routeToken;
-  const target = sameDetail || freshNav ? null : (scrollPos.get(raw) || 0);
+  // Si la misma pantalla se redibuja (p. ej. por un cambio de datos) mientras se recupera la posición, se sigue recuperando.
+  const target = sameDetail ? pendingScroll : freshNav ? null : (scrollPos.get(raw) || 0);
+  pendingScroll = target || null;
   freshNav = false;
   if (!sameDetail) window.scrollTo(0, 0);
   document.title = 'CINEMATECA';
@@ -109,7 +112,7 @@ function restoreScroll(y, token) {
   const go = () => {
     if (token !== routeToken) return;
     const max = document.documentElement.scrollHeight - window.innerHeight;
-    if (max >= y - 2 || tries++ > 40) { window.scrollTo(0, y); return; }
+    if (max >= y - 2 || tries++ > 40) { window.scrollTo(0, y); pendingScroll = null; return; }
     setTimeout(go, 50);
   };
   requestAnimationFrame(() => requestAnimationFrame(go));
