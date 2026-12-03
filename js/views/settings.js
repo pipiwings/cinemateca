@@ -1,5 +1,6 @@
 // Ajustes: idiomas y país independientes, claves de datos, impresión, respaldo y sincronización.
 import { h, clear, toast, download, fmtDateTime, icon } from '../util.js';
+import { tvPref, setTvPref } from '../tvnav.js';
 import { t } from '../i18n.js';
 import { settings, setSetting, COUNTRIES, TITLE_LANGS } from '../settings.js';
 import * as store from '../store.js';
@@ -23,6 +24,7 @@ export function render(root) {
     row(t('settings.country'), t('settings.country.h'), sel('country', COUNTRIES.map(([c, n]) => [c, `${c} · ${n}`]))),
     row(t('settings.topplat'), t('settings.topplat.h'), platformChips('topPlatforms')),
     row(t('settings.myplat'), t('settings.myplat.h'), platformChips('myPlatforms')),
+    row(t('settings.tv'), t('settings.tv.h'), h('label', { class: 'chk' }, h('input', { type: 'checkbox', checked: tvPref(), onchange: e => setTvPref(e.target.checked) }), ' ', t('settings.tv.on'))),
   ));
 
   const keyInp = h('input', { type: 'password', class: 'inp wide', value: settings.tmdbKey, autocomplete: 'off', spellcheck: false, 'aria-label': 'TMDB' });

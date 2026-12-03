@@ -11,6 +11,7 @@ import * as settingsView from './views/settings.js';
 import * as printView from './views/print.js';
 import * as importView from './views/import.js';
 import * as listsView from './views/lists.js';
+import { initTvNav } from './tvnav.js';
 
 const view = h('main', { id: 'view' });
 let currentRoute = null;
@@ -129,6 +130,7 @@ function syncDot() {
 async function start() {
   await store.init();
   shell();
+  initTvNav();
   window.addEventListener('hashchange', route);
   // Cambios de idioma/país: se redibuja la interfaz completa.
   settingsEvents.on('change', ({ patch }) => {
