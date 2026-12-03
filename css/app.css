@@ -170,6 +170,9 @@ textarea { background: var(--bg2); border: 1px solid var(--line2); border-radius
 .fy-row { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; scroll-snap-type: x proximity; }
 .fy-item { flex: 0 0 150px; display: flex; flex-direction: column; min-width: 0; scroll-snap-align: start; }
 .fy-item .rcard { flex: 1; }
+.tagsug { margin: 4px 0 16px; }
+.tagsug-btn { width: 100%; justify-content: center; border-style: dashed; }
+.tagsug-tag { margin-top: 6px; justify-content: center; }
 .fy-why { color: var(--mut); font-size: 11.5px; line-height: 1.3; margin-top: 4px; }
 @media (max-width: 480px) { .fy-item { flex-basis: 136px; } }
 .top { margin-bottom: 22px; }

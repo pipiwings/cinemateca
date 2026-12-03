@@ -334,6 +334,12 @@ export async function collectionParts(id) {
   return (d.parts || []).map(r => basic(r, 'movie')).sort((a, b) => (a.year || 9999) - (b.year || 9999));
 }
 
+// Palabras clave con su id (las fichas guardan sólo los nombres).
+export async function keywordsOf(mediaType, id) {
+  const d = await c(`kwo:${mediaType}:${id}`, 30 * D, () => get(`/${mediaType}/${id}/keywords`));
+  return (d.keywords || d.results || []).map(k => ({ id: k.id, name: k.name }));
+}
+
 export async function recommendations(mediaType, id) {
   const d = await c(`rec:${mediaType}:${id}:${searchLang()}`, 3 * D, () => get(`/${mediaType}/${id}/recommendations`, { language: searchLang() }));
   return (d.results || []).map(r => basic(r, mediaType)).slice(0, 12);

@@ -7,6 +7,9 @@ import { genreLabel } from '../genres.js';
 import { rewatchChip, rewatchButton, similarLink, listButton, listChips, askText } from '../components.js';
 import { poster, statusChip, ratingBadge, ratingControl, statusControl, typeLabel } from '../components.js';
 import { openPrint } from './print.js';
+import { resultCard } from '../components.js';
+import { hasKey } from '../tmdb.js';
+import { suggestForTag, addWithTag, tagWork } from '../tagsuggest.js';
 
 // Estado de filtros: tri-estado para géneros y etiquetas (incluir / excluir), con modo "todas" o "alguna".
 export const F = {
@@ -131,6 +134,7 @@ export function render(root) {
   root.append(tabs, toolbar);
   if (F.showFilters) root.appendChild(filterPanel(() => render(root)));
   root.appendChild(summary);
+  if (F.inc.tags.length === 1 && !F.selecting && hasKey()) root.appendChild(tagSuggestBox(F.inc.tags[0], () => drawList()));
   const list = h('div', { class: 'clist' });
   root.appendChild(list);
   if (F.selecting) root.appendChild(h('div', { class: 'selbar' },
@@ -282,6 +286,42 @@ function exportMenu(anchor) {
   menu.style.left = Math.max(8, Math.min(window.innerWidth - 240, r.right - 240 + window.scrollX)) + 'px';
   menu.style.top = (r.bottom + window.scrollY + 4) + 'px';
   setTimeout(() => document.addEventListener('click', function off(e) { if (!menu.contains(e.target)) { menu.remove(); document.removeEventListener('click', off); } }), 0);
+}
+
+// ---------- «Podrían ir en esta etiqueta» ----------
+let sugOpen = null;
+function tagSuggestBox(tag, redraw) {
+  const name = '#' + tagLabel(tag);
+  const box = h('section', { class: 'tagsug' });
+  const closed = () => {
+    clear(box);
+    box.appendChild(h('button', { class: 'btn tagsug-btn', onclick: () => { sugOpen = tag; opened(); } }, '✨ ', t('tagsug.btn', { t: name })));
+  };
+  const opened = async () => {
+    clear(box);
+    box.appendChild(h('div', { class: 'res-h' },
+      h('div', null, h('h2', null, t('tagsug.btn', { t: name })), h('small', { class: 'muted' }, t('tagsug.h'))),
+      h('button', { class: 'btn small ghost', onclick: () => { sugOpen = null; closed(); } }, t('tagsug.close'))));
+    const body = h('div', null, h('p', { class: 'muted small' }, t('tagsug.loading')));
+    box.appendChild(body);
+    let r;
+    try { r = await suggestForTag(tag); } catch { r = { items: [], kws: [] }; }
+    clear(body);
+    if (r.kws.length) body.appendChild(h('p', { class: 'muted small' }, t('tagsug.kws', { k: r.kws.join(', ') })));
+    if (!r.items.length) { body.appendChild(h('p', { class: 'muted small' }, t('tagsug.none'))); return; }
+    const done = (item, w) => { item.remove(); toast(t('tagsug.added', { t: name, title: store.displayTitle(w) })); redraw(); };
+    body.appendChild(h('div', { class: 'fy-row' }, r.items.map(e => {
+      const owned = store.findWork(e.b.mediaType, e.b.tmdbId);
+      const item = h('div', { class: 'fy-item' });
+      item.append(...[
+        resultCard(e.b, { compact: true, onAdd: async (b, s) => done(item, await addWithTag(b, s, tag)) }),
+        h('small', { class: 'fy-why' }, e.kws.length ? t('tagsug.theme', { k: e.kws.slice(0, 2).join(', ') }) : t('tagsug.like', { t: e.recs[0] })),
+        owned ? h('button', { class: 'btn small tagsug-tag', onclick: () => { tagWork(owned.uid, tag); done(item, owned); } }, '+ ', name) : null].filter(Boolean));
+      return item;
+    })));
+  };
+  sugOpen === tag ? opened() : closed();
+  return box;
 }
 
 // ---------- Acciones sobre las obras seleccionadas ----------

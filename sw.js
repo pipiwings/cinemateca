@@ -1,7 +1,7 @@
 // CINEMATECA Â· service worker: la aplicaciÃ³n abre sin conexiÃ³n; las imÃ¡genes de TMDB quedan en cachÃ©.
-const VERSION = 'cinemateca-v32';
+const VERSION = 'cinemateca-v33';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/print.css', 'icons/icon.svg', 'icons/icon-192.png',
-  'js/app.js', 'js/util.js', 'js/i18n.js', 'js/settings.js', 'js/genres.js', 'js/db.js', 'js/store.js', 'js/tmdb.js', 'js/watch.js', 'js/sync.js', 'js/components.js',
+  'js/app.js', 'js/util.js', 'js/i18n.js', 'js/settings.js', 'js/genres.js', 'js/db.js', 'js/store.js', 'js/tmdb.js', 'js/watch.js', 'js/sync.js', 'js/components.js', 'js/tagsuggest.js',
   'js/views/search.js', 'js/views/detail.js', 'js/views/collection.js', 'js/views/settings.js', 'js/views/print.js', 'js/views/import.js', 'js/views/lists.js'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
