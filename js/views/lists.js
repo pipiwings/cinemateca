@@ -163,7 +163,7 @@ export function autoBuilder(existing = null, done = null) {
     clear(body);
     body.append(
       h('div', { class: 'frow' }, h('span', { class: 'ex-l' }, t('status.label')),
-        h('div', { class: 'seg' }, ['all', 'seen', 'watching', 'want', 'none'].map(k => h('button', { class: 'seg-b' + (f.status === k ? ' on' : ''), onclick: () => { f.status = k; draw(); } }, t(k === 'all' ? 'col.all' : 'status.' + k))))),
+        h('div', { class: 'seg' }, ['all', 'seen', 'watching', 'want', 'dropped', 'none'].map(k => h('button', { class: 'seg-b' + (f.status === k ? ' on' : ''), onclick: () => { f.status = k; draw(); } }, t(k === 'all' ? 'col.all' : 'status.' + k))))),
       filterPanel(draw, f),
       h('div', { class: 'frow' }, h('span', { class: 'ex-l' }, t('sort')),
         h('select', { class: 'sel', onchange: e => { f.sort = e.target.value; } },

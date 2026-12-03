@@ -3,7 +3,7 @@
   --bg: #0c0c0e; --bg2: #131316; --bg3: #1a1a1f; --line: #26262d; --line2: #33333b;
   --tx: #e9e6df; --tx2: #b3afa6; --mut: #85827b;
   --acc: #d2a85e; --acc2: #e6c27f;
-  --seen: #86a97d; --watching: #d2a85e; --want: #7f9cc4; --bad: #d27a6e;
+  --seen: #86a97d; --watching: #d2a85e; --want: #7f9cc4; --dropped: #a39488; --bad: #d27a6e;
   --r: 6px; --nav-h: 56px;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
@@ -82,6 +82,7 @@ textarea { background: var(--bg2); border: 1px solid var(--line2); border-radius
 .status-seg .seg-b.on.st-seen { background: color-mix(in srgb, var(--seen) 22%, transparent); color: var(--tx); }
 .status-seg .seg-b.on.st-watching { background: color-mix(in srgb, var(--watching) 22%, transparent); }
 .status-seg .seg-b.on.st-want { background: color-mix(in srgb, var(--want) 22%, transparent); }
+.status-seg .seg-b.on.st-dropped { background: color-mix(in srgb, var(--dropped) 22%, transparent); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line2); background: transparent; font-size: 13px; color: var(--tx2); min-height: 30px; }
@@ -96,6 +97,7 @@ textarea { background: var(--bg2); border: 1px solid var(--line2); border-radius
 .st-seen { color: var(--seen); border-color: color-mix(in srgb, var(--seen) 50%, transparent); }
 .st-watching { color: var(--watching); border-color: color-mix(in srgb, var(--watching) 50%, transparent); }
 .st-want { color: var(--want); border-color: color-mix(in srgb, var(--want) 50%, transparent); }
+.st-dropped { color: var(--dropped); border-color: color-mix(in srgb, var(--dropped) 50%, transparent); }
 .myrating { display: inline-grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 4px; background: var(--acc); color: #17130b; font-weight: 700; font-size: 13px; }
 .code { font: 600 12px/1 ui-monospace, "SF Mono", Consolas, monospace; letter-spacing: .04em; color: var(--tx2); }
 

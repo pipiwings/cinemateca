@@ -10,7 +10,7 @@ const rels = new Map();    // uid -> relación
 const lists = new Map();   // uid -> lista
 const byUid = u => works.get(u) || rels.get(u) || lists.get(u);
 
-export const STATUSES = ['seen', 'watching', 'want'];
+export const STATUSES = ['seen', 'watching', 'want', 'dropped'];
 
 // "B es <tipo> de A" se guarda como { from: A, to: B, type }.
 export const REL_TYPES = ['sequel', 'prequel', 'remake', 'adaptation', 'inspiration', 'universe', 'similar', 'custom'];
@@ -249,13 +249,14 @@ export function progress(w) {
 function autoStatus(w) {
   if (w.mediaType !== 'tv') return;
   const p = progress(w);
+  if (w.status === 'dropped' && !p.finished) return; // «La dejé» no se pisa por marcar capítulos sueltos.
   if (p.finished) w.status = 'seen';
   else if (p.seen > 0 && w.status !== 'seen') w.status = 'watching';
   else if (p.seen > 0 && w.status === 'seen' && !p.caughtUp) w.status = 'watching';
 }
 
 // ---------- Importación (Letterboxd, Netflix) ----------
-const STATUS_RANK = { want: 1, watching: 2, seen: 3 };
+const STATUS_RANK = { want: 1, watching: 2, dropped: 2, seen: 3 };
 
 // Incorpora o completa una obra sin pisar lo que ya estaba: el estado sólo avanza, la valoración sólo se completa si faltaba.
 export function importMerge(data, { status = null, rating = null, views = [], episodes = null } = {}) {

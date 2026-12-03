@@ -21,8 +21,9 @@ async function pool(items, n, fn) {
 
 export async function suggestForTag(tag) {
   const inTag = store.listWorks().filter(w => (w.tags || []).includes(tag));
-  const ck = tag + ':' + inTag.length;
-  if (cache.has(ck)) return cache.get(ck);
+  // Se recalcula sólo si la etiqueta creció mucho; lo ya etiquetado se saca al mostrar.
+  const ck = tag + ':' + Math.floor(inTag.length / 5);
+  if (cache.has(ck)) return { ...cache.get(ck), items: cache.get(ck).items.filter(e => !(store.findWork(e.b.mediaType, e.b.tmdbId)?.tags || []).includes(tag)) };
   const seeds = inTag.filter(w => w.tmdbId).slice(0, 30);
   if (!seeds.length) return { items: [], kws: [] };
 

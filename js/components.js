@@ -166,7 +166,7 @@ export function countrySelect(value, onChange) {
 }
 
 // Tarjeta de resultado (búsqueda / exploración).
-export function resultCard(b, { onAdd, compact = false } = {}) {
+export function resultCard(b, { onAdd, compact = false, addStatuses } = {}) {
   const inCol = store.findWork(b.mediaType, b.tmdbId);
   const href = `#/t/${b.mediaType}/${b.tmdbId}`;
   const title = inCol ? store.displayTitle(inCol) : (settings.titleLang === 'original' ? b.originalTitle || b.title : b.title);
@@ -182,7 +182,7 @@ export function resultCard(b, { onAdd, compact = false } = {}) {
       )),
     h('div', { class: 'rcard-foot' },
       inCol ? h('span', { class: 'rcard-in' }, statusChip(inCol.status) || h('span', { class: 'st' }, t('status.none')), rewatchChip(inCol), ratingBadge(inCol.rating), h('span', { class: 'code' }, inCol.code))
-        : h('button', { class: 'btn-add', onclick: e => { e.preventDefault(); quickAddMenu(e.currentTarget, b, onAdd); } }, icon('plus'), t('add')),
+        : h('button', { class: 'btn-add', onclick: e => { e.preventDefault(); quickAddMenu(e.currentTarget, b, onAdd, addStatuses); } }, icon('plus'), t('add')),
       compact ? null : h('a', { class: 'btn-where', href: href + '?watch', title: t('watch.where') }, icon('play'), h('span', null, t('watch.short'))),
       compact ? null : similarLink(b.mediaType, b.tmdbId, { cls: 'btn-where' }),
       compact ? null : listButton(store.workUid(b.mediaType, b.tmdbId),
@@ -192,10 +192,11 @@ export function resultCard(b, { onAdd, compact = false } = {}) {
   return card;
 }
 
-export function quickAddMenu(anchor, b, onAdd) {
+// «null» en la lista = agregar sin estado (sólo para las sugerencias de etiquetas).
+export function quickAddMenu(anchor, b, onAdd, statuses = store.STATUSES) {
   document.querySelectorAll('.popmenu').forEach(x => x.remove());
   const menu = h('div', { class: 'popmenu', role: 'menu' },
-    store.STATUSES.map(s => h('button', { role: 'menuitem', onclick: () => { menu.remove(); onAdd && onAdd(b, s); } }, t('status.' + s))));
+    statuses.map(s => h('button', { role: 'menuitem', onclick: () => { menu.remove(); onAdd && onAdd(b, s); } }, s ? t('status.' + s) : t('tagsug.only'))));
   document.body.appendChild(menu);
   const r = anchor.getBoundingClientRect();
   menu.style.left = Math.min(window.innerWidth - 180, r.left + window.scrollX) + 'px';

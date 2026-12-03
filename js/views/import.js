@@ -212,7 +212,7 @@ async function saveMap(source, items) {
   await db.put('cache', { key: mapKey(source), v: prev, t: Date.now() });
 }
 
-const RANK = { want: 1, watching: 2, seen: 3 };
+const RANK = { want: 1, watching: 2, dropped: 2, seen: 3 };
 
 // Qué aporta este elemento respecto de lo que ya hay en la colección.
 function newness(it) {

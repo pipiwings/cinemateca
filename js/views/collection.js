@@ -110,10 +110,10 @@ export function render(root) {
   rootEl = root;
   clear(root); root.className = 'view view-col';
   const all = store.listWorks();
-  const counts = { all: all.length, seen: 0, watching: 0, want: 0, none: 0 };
+  const counts = { all: all.length, seen: 0, watching: 0, want: 0, dropped: 0, none: 0 };
   for (const w of all) { counts[w.status || 'none']++; if (w.rewatch && w.status !== 'want') counts.want++; }
 
-  const tabs = h('div', { class: 'tabs', role: 'tablist' }, ['all', 'seen', 'watching', 'want'].concat(counts.none ? ['none'] : []).map(s =>
+  const tabs = h('div', { class: 'tabs', role: 'tablist' }, ['all', 'seen', 'watching', 'want'].concat(counts.dropped ? ['dropped'] : [], counts.none ? ['none'] : []).map(s =>
     h('button', { role: 'tab', class: 'tab' + (F.status === s ? ' on' : ''), 'aria-selected': String(F.status === s), onclick: () => { F.status = s; render(root); } },
       t(s === 'all' ? 'col.all' : 'status.' + s), h('span', { class: 'cnt' }, counts[s]))));
 
@@ -134,7 +134,7 @@ export function render(root) {
   root.append(tabs, toolbar);
   if (F.showFilters) root.appendChild(filterPanel(() => render(root)));
   root.appendChild(summary);
-  if (F.inc.tags.length === 1 && !F.selecting && hasKey()) root.appendChild(tagSuggestBox(F.inc.tags[0], () => drawList()));
+  if (F.inc.tags.length === 1 && !F.selecting && hasKey()) root.appendChild(tagSuggestBox(F.inc.tags[0], () => render(root)));
   const list = h('div', { class: 'clist' });
   root.appendChild(list);
   if (F.selecting) root.appendChild(h('div', { class: 'selbar' },
@@ -314,7 +314,7 @@ function tagSuggestBox(tag, redraw) {
       const owned = store.findWork(e.b.mediaType, e.b.tmdbId);
       const item = h('div', { class: 'fy-item' });
       item.append(...[
-        resultCard(e.b, { compact: true, onAdd: async (b, s) => done(item, await addWithTag(b, s, tag)) }),
+        resultCard(e.b, { compact: true, addStatuses: [...store.STATUSES, null], onAdd: async (b, s) => done(item, await addWithTag(b, s, tag)) }),
         h('small', { class: 'fy-why' }, e.kws.length ? t('tagsug.theme', { k: e.kws.slice(0, 2).join(', ') }) : t('tagsug.like', { t: e.recs[0] })),
         owned ? h('button', { class: 'btn small tagsug-tag', onclick: () => { tagWork(owned.uid, tag); done(item, owned); } }, '+ ', name) : null].filter(Boolean));
       return item;
