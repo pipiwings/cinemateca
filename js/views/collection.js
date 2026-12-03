@@ -136,6 +136,7 @@ export function render(root) {
   if (F.selecting) root.appendChild(h('div', { class: 'selbar' },
     h('span', { id: 'selcount' }), h('button', { class: 'btn small', onclick: () => { current().forEach(w => F.selected.add(w.uid)); drawList(); } }, t('select.all')),
     h('button', { class: 'btn small', onclick: () => { F.selected.clear(); drawList(); } }, t('select.none')),
+    h('button', { class: 'btn small primary', onclick: () => bulkStatus(() => { F.selected.clear(); if (F.status !== 'all' && !store.listWorks().some(w => (w.status || 'none') === F.status)) F.status = 'all'; render(root); }) }, t('bulk.status')),
     h('button', { class: 'btn small primary', onclick: () => bulkTag(drawList) }, t('bulk.tag')),
     h('button', { class: 'btn small primary', onclick: () => bulkList() }, icon('list'), t('bulk.list')),
     h('button', { class: 'btn small', onclick: () => openPrint({ works: store.listWorks().filter(w => F.selected.has(w.uid)), kind: 'cards' }) }, icon('print'), t('print.cards'))));
@@ -288,6 +289,19 @@ function selectedWorks() {
   const sel = store.listWorks().filter(w => F.selected.has(w.uid));
   if (!sel.length) toast(t('select.first'), 'bad');
   return sel;
+}
+
+// Pasar todas las seleccionadas a un mismo estado (por ejemplo, para ordenar las «Sin estado»).
+function bulkStatus(redraw) {
+  const sel = selectedWorks(); if (!sel.length) return;
+  const apply = s => {
+    for (const w of sel) if (w.status !== s) store.setStatus(w.uid, s);
+    m.close(); toast(t('bulk.statused', { s: t('status.' + s), n: sel.length })); redraw();
+  };
+  const m = modal(h('div', { class: 'bulk' },
+    h('h2', null, t('bulk.status')),
+    h('p', { class: 'muted small' }, t('bulk.status.h', { n: sel.length })),
+    h('div', { class: 'bulk-lists' }, store.STATUSES.map(s => h('button', { class: 'btn', onclick: () => apply(s) }, t('status.' + s))))));
 }
 
 // Agregar una etiqueta (existente o nueva) a todas las seleccionadas.
