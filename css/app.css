@@ -222,7 +222,7 @@ html, body { overflow-x: clip; }
 .d-head::before { content: ""; position: absolute; inset: -20px calc(50% - 50vw) 0; background-image: linear-gradient(180deg, rgba(12,12,14,.55), var(--bg) 92%), var(--bd, none); background-size: cover; background-position: center 20%; opacity: .28; z-index: -1; }
 .d-poster .poster { box-shadow: 0 12px 40px rgba(0,0,0,.5); }
 .d-id { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.d-code { display: flex; gap: 8px; align-items: center; }
+.d-code { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; min-width: 0; }
 .d-title { font-family: var(--serif); font-weight: 500; font-size: clamp(26px, 3.6vw, 40px); line-height: 1.1; margin: 0; letter-spacing: -.005em; }
 .d-orig { color: var(--tx2); font-style: italic; font-family: var(--serif); font-size: 17px; }
 .d-meta { color: var(--tx2); font-size: 14px; }
@@ -243,7 +243,13 @@ html, body { overflow-x: clip; }
   .d-watch { position: static; margin-bottom: 20px; }
 }
 @media (max-width: 640px) {
-  .d-head { grid-template-columns: 110px 1fr; gap: 14px; }
+  /* minmax(0, …): un título o una lista con nombre largo no ensancha la ficha más que la pantalla. */
+  .d-head { grid-template-columns: 110px minmax(0, 1fr); gap: 14px; }
+  .d-title { overflow-wrap: anywhere; }
+  .d-actions .rating-row .rating { flex: 1 0 100%; flex-wrap: nowrap; }
+  /* Los cuatro estados repartidos en el ancho; si no entran, el texto pasa a dos renglones. */
+  .d-actions .status-seg { display: flex; width: 100%; }
+  .d-actions .status-seg .seg-b { flex: 1 1 0; min-width: 0; padding: 6px 4px; white-space: normal; line-height: 1.15; }
   .d-actions { grid-column: 1 / -1; }
   .d-head .d-id { display: contents; }
   .d-head .d-id > :not(.d-actions) { grid-column: 2; }
