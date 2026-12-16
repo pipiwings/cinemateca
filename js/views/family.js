@@ -240,7 +240,7 @@ async function build(seedUid) {
     g.nodes.sort(byYear);
     g.main = g.key === mainKey;
     g.col = g.key.startsWith('c:') ? cols.get(Number(g.key.slice(2))) || null : null;
-    g.how = how.get(g.key) || (g.main ? null : 'universe');
+    g.how = g.key.startsWith('r:') ? g.key.slice(2) : how.get(g.key) || (g.main ? null : 'universe');
     return g;
   }).sort((a, b) => (b.main - a.main) || order.indexOf(a.how) - order.indexOf(b.how) || byYear(a.nodes[0], b.nodes[0]));
 
@@ -288,7 +288,7 @@ export async function render(root, uid) {
   // Sacar del árbol: se borran los lazos de familia con el resto (lo que vino de la saga de TMDB queda).
   const unlink = keys => {
     const ks = new Set(keys);
-    for (const k of ks) for (const r of store.relationsOf(k)) if (FAMILY.has(r.rel.type) && !ks.has(r.other)) store.removeRelation(r.rel.uid);
+    for (const k of ks) for (const r of store.relationsOf(k)) if (FAMILY.has(r.rel.type) && !ks.has(r.other?.uid)) store.removeRelation(r.rel.uid);
   };
   const sameCol = c => fam.nodes.filter(x => x.col === c).length;
   const removable = n => n.owned && !(n.col && sameCol(n.col) > 1) && store.relationsOf(n.key).some(r => FAMILY.has(r.rel.type));
@@ -419,6 +419,37 @@ function pickWork(title, onPick, redraw) {
   q.addEventListener('input', search);
   box.append(h('h2', null, title), q, res);
   setTimeout(() => q.focus(), 50);
+}
+
+// Receta: un enlace arma una familia entera de un toque.
+// #/armar/<nombre>/<desde>><hasta>:<tipo>,…  (ids de películas de TMDB). Las que faltan se agregan sin estado.
+export function renderRecipe(root, name, spec) {
+  clear(root); root.className = 'view view-family';
+  const links = (spec || '').split(',').map(s => s.match(/^(\d+)>(\d+):(\w+)$/)).filter(m => m && FAMILY.has(m[3]))
+    .map(m => ({ from: 'movie:' + m[1], to: 'movie:' + m[2], type: m[3] }));
+  const ids = [...new Set(links.flatMap(l => [l.from, l.to]))];
+  const missing = ids.filter(u => !store.getWork(u)).length;
+  const go = h('button', { class: 'btn primary' }, '🌳 ' + t('fam.r.go'));
+  const msg = h('p', { class: 'muted small' });
+  root.append(h('div', { class: 'list-head' },
+    h('h1', null, '🌳 ' + t('fam.title', { n: name })),
+    h('p', null, t('fam.r.h', { n: links.length, m: missing })), go, msg));
+  if (!links.length || !tmdb.hasKey()) { go.disabled = true; msg.textContent = t('fam.r.bad'); return; }
+  go.onclick = async () => {
+    go.disabled = true;
+    try {
+      let i = 0;
+      for (const u of ids) {
+        msg.textContent = t('fam.r.wait', { i: ++i, n: ids.length });
+        if (!store.getWork(u)) store.addWork(await tmdb.details('movie', Number(u.split(':')[1])), null);
+      }
+      // Se empieza de cero: se borran los lazos de familia anteriores de estas películas y se ponen los de la receta.
+      for (const r of store.listRels()) if (FAMILY.has(r.type) && (ids.includes(r.from) || ids.includes(r.to))) store.removeRelation(r.uid);
+      for (const l of links) store.addRelation(l.from, l.to, l.type);
+      toast(t('fam.r.done', { n: name }));
+      location.hash = familyHref(links[0].from);
+    } catch (e) { go.disabled = false; msg.textContent = e.message; }
+  };
 }
 
 // Tarjeta para Listas.

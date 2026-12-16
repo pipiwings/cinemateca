@@ -101,6 +101,7 @@ function renderRoute(parts, query) {
     case 'similar': return searchView.renderSimilar(view, parts[1], Number(parts[2]));
     case 'c': return colView.render(view);
     case 'listas': return parts[1] ? listsView.renderList(view, decodeURIComponent(parts[1])) : listsView.render(view);
+    case 'armar': return familyView.renderRecipe(view, decodeURIComponent(parts[1] || ''), decodeURIComponent(parts[2] || ''));
     case 'familia': return familyView.render(view, decodeURIComponent(parts.slice(1).join('/')));
     case 'ajustes': return settingsView.render(view);
     case 'print': return printView.render(view);
