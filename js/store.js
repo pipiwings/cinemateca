@@ -13,8 +13,8 @@ const byUid = u => works.get(u) || rels.get(u) || lists.get(u);
 export const STATUSES = ['seen', 'watching', 'want', 'dropped'];
 
 // "B es <tipo> de A" se guarda como { from: A, to: B, type }.
-export const REL_TYPES = ['sequel', 'prequel', 'remake', 'adaptation', 'inspiration', 'universe', 'similar', 'custom'];
-export const SYMMETRIC = new Set(['universe', 'similar', 'custom']);
+export const REL_TYPES = ['sequel', 'prequel', 'spinoff', 'crossover', 'remake', 'adaptation', 'inspiration', 'universe', 'similar', 'custom'];
+export const SYMMETRIC = new Set(['universe', 'similar', 'custom', 'crossover']);
 
 export async function init() {
   const all = await db.all('items');

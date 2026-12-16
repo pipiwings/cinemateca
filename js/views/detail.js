@@ -10,6 +10,7 @@ import { availability, searchUrlFor, PLATFORMS } from '../watch.js';
 import { rewatchChip, rewatchButton, similarLink, listButton, listChips } from '../components.js';
 import { poster, statusControl, ratingControl, tokenEditor, countrySelect, section, errorBox, spinner, typeLabel, statusChip, ratingBadge } from '../components.js';
 import { openPrint } from './print.js';
+import { hasFamily, familyHref } from './family.js';
 
 const openState = {};   // secciones abiertas/cerradas por id, se conserva entre redibujos
 
@@ -84,6 +85,7 @@ function draw(ctx) {
           ratingControl(w?.rating || null, r => { const x = ensure(ctx, 'seen'); store.setRating(x.uid, r); draw(ctx); })),
         h('div', { class: 'd-tools' },
           similarLink(data.mediaType, data.tmdbId),
+          hasFamily(w) || data.collection ? h('a', { class: 'btn small', href: familyHref(w?.uid || store.workUid(data.mediaType, data.tmdbId)) }, '🌳 ' + t('fam.btn')) : null,
           listButton(w?.uid || (data.tmdbId ? store.workUid(data.mediaType, data.tmdbId) : ''), () => ensure(ctx, null), { onChange: () => draw(ctx) }),
           w ? h('button', { class: 'icon-btn', title: t('print.this'), 'aria-label': t('print.this'), onclick: () => openPrint({ works: [ctx.w], kind: 'cards' }) }, icon('print')) : null,
           w ? h('button', { class: 'icon-btn', title: t('edit'), 'aria-label': t('edit'), onclick: () => { openState.edit = true; draw(ctx); document.getElementById('sec-edit')?.scrollIntoView({ behavior: 'smooth' }); } }, icon('edit')) : null,

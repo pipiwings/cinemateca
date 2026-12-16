@@ -11,6 +11,7 @@ import * as settingsView from './views/settings.js';
 import * as printView from './views/print.js';
 import * as importView from './views/import.js';
 import * as listsView from './views/lists.js';
+import * as familyView from './views/family.js';
 import { initTvNav } from './tvnav.js';
 
 const view = h('main', { id: 'view' });
@@ -100,6 +101,7 @@ function renderRoute(parts, query) {
     case 'similar': return searchView.renderSimilar(view, parts[1], Number(parts[2]));
     case 'c': return colView.render(view);
     case 'listas': return parts[1] ? listsView.renderList(view, decodeURIComponent(parts[1])) : listsView.render(view);
+    case 'familia': return familyView.render(view, decodeURIComponent(parts.slice(1).join('/')));
     case 'ajustes': return settingsView.render(view);
     case 'print': return printView.render(view);
     case 'importar': return importView.render(view);

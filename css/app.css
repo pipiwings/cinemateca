@@ -536,3 +536,31 @@ body.kbd .rcard-link:focus { outline-offset: -3px; }
 /* Buscar también en (mis plataformas) */
 .wgroup.also .also-b { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .also-hint { margin: 8px 0; }
+
+/* Árbol de familia */
+.fam-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
+.fl-i::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: currentColor; vertical-align: -1px; }
+.fl-i.fl-none { color: var(--mut); opacity: .6; }
+.fam-tree { display: flex; gap: 16px; overflow-x: auto; padding: 6px 2px 14px; align-items: flex-start; }
+.fam-branch { flex: 0 0 230px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
+.fam-branch.main { flex-basis: 260px; border-color: var(--acc); }
+.fb-h { display: flex; flex-direction: column; margin-bottom: 8px; }
+.fb-h b { font-size: 14px; }
+.fb-line { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 12px; }
+.fb-line::before { content: ''; position: absolute; left: 3px; top: 10px; bottom: 10px; border-left: 2px solid var(--line); }
+.fam-node { position: relative; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--tx); background: var(--bg3); border-radius: 6px; padding: 5px; border-left: 4px solid var(--line); }
+.fam-node::before { content: ''; position: absolute; left: -13px; top: 50%; width: 9px; border-top: 2px solid var(--line); }
+.fam-node .poster { width: 36px; flex: none; }
+.fam-node b { display: block; font-weight: 500; font-size: 13px; line-height: 1.2; }
+.fam-node small { display: block; color: var(--mut); font-size: 11.5px; }
+.fn-t { min-width: 0; }
+.fam-node.st-seen { border-left-color: var(--seen); }
+.fam-node.st-watching { border-left-color: var(--watching); }
+.fam-node.st-want { border-left-color: var(--want); }
+.fam-node.st-dropped { border-left-color: var(--dropped); }
+.fam-node.notmine { opacity: .5; background: transparent; border: 1px dashed var(--line); border-left-width: 4px; }
+.fam-node.here { outline: 2px solid var(--acc2); }
+.fam-node:hover { filter: brightness(1.15); }
+.fb-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.fam-help { margin-top: 6px; }
+@media (max-width: 640px) { .fam-tree { flex-direction: column; align-items: stretch; overflow: visible; } .fam-branch, .fam-branch.main { flex-basis: auto; } }

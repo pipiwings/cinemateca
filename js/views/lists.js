@@ -6,6 +6,7 @@ import { poster, statusChip, rewatchChip, ratingBadge, typeLabel, askText } from
 import { applyFilter, sortWorks, filterSummary, filterPanel, emptyFilter, openTag } from './collection.js';
 import { tagLabel, settings } from '../settings.js';
 import { openPrint } from './print.js';
+import { allFamilies, familyCard } from './family.js';
 
 const ui = { hideSeen: false };
 
@@ -29,6 +30,11 @@ export function render(root) {
       h('button', { class: 'btn', onclick: () => autoBuilder() }, icon('filter'), t('lists.newauto')))));
   if (!all.length) root.appendChild(h('p', { class: 'empty' }, t('lists.empty')));
   else root.appendChild(h('div', { class: 'lgrid' }, all.map(listCard)));
+  const fams = allFamilies();
+  if (fams.length) {
+    root.appendChild(h('div', { class: 'lists-head tags-head' }, h('h2', null, t('fam.section')), h('p', { class: 'muted small' }, t('fam.section.h'))));
+    root.appendChild(h('div', { class: 'lgrid' }, fams.map(familyCard)));
+  }
   // Etiquetas como punto de partida: cada una se abre como una lista más.
   const tags = [...store.tagCounts()].sort((a, b) => tagLabel(a[0]).localeCompare(tagLabel(b[0]), settings.uiLang));
   if (tags.length) {
