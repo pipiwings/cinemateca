@@ -85,6 +85,10 @@ export function hasFamily(w) {
 export const familyHref = u => '#/familia/' + encodeURIComponent(u);
 
 // ---------- Armado del árbol ----------
+const byYear = (a, b) => (Number(a.year) || 9999) - (Number(b.year) || 9999);
+const mkOwned = w => ({ key: w.uid, w, col: colOf(w), title: store.displayTitle(w), year: store.displayYear(w), poster: store.displayPoster(w), status: w.status || null, owned: true, href: w.tmdbId ? `#/t/${w.mediaType}/${w.tmdbId}` : `#/w/${encodeURIComponent(w.uid)}` });
+const mkFree = b => ({ key: store.workUid(b.mediaType, b.tmdbId), col: null, title: b.title, year: b.year, poster: b.poster, status: null, owned: false, href: `#/t/${b.mediaType}/${b.tmdbId}` });
+
 async function build(seedUid) {
   const idx = index();
   let seedW = store.getWork(seedUid);
@@ -100,11 +104,7 @@ async function build(seedUid) {
   const inFam = new Set(owned.map(w => w.uid));
 
   const nodes = new Map();   // clave (tipo:id o uid) → nodo
-  const addOwned = (w, extra = {}) => {
-    if (!nodes.has(w.uid)) nodes.set(w.uid, { key: w.uid, w, col: colOf(w), title: store.displayTitle(w), year: store.displayYear(w), poster: store.displayPoster(w), status: w.status || null, owned: true, href: w.tmdbId ? `#/t/${w.mediaType}/${w.tmdbId}` : `#/w/${encodeURIComponent(w.uid)}` });
-    return Object.assign(nodes.get(w.uid), extra);
-  };
-  owned.forEach(w => addOwned(w));
+  owned.forEach(w => nodes.set(w.uid, mkOwned(w)));
 
   const cols = new Map();
   for (const w of owned) if (colOf(w)) cols.set(colOf(w), w.data.collection.name);
@@ -116,7 +116,7 @@ async function build(seedUid) {
           const u = store.workUid(b.mediaType, b.tmdbId);
           const n = nodes.get(u);
           if (n) n.col = id;
-          else nodes.set(u, { key: u, col: id, title: b.title, year: b.year, poster: b.poster, status: null, owned: false, href: `#/t/${b.mediaType}/${b.tmdbId}` });
+          else nodes.set(u, { ...mkFree(b), col: id });
         }
       } catch { /* sin la saga completa */ }
     }));
@@ -163,24 +163,35 @@ async function build(seedUid) {
     }
   }
 
-  // Cruces: obras de otras familias unidas por un «cruce».
-  const cross = new Map(), links = new Map();
+  // Cruces: cada película que cruza con otra saga se muestra con su propia saga y con las sagas con las que se cruza.
+  const xg = new Map();
   for (const u of inFam) for (const e of idx.adj.get(u) || []) {
     if (e.rel.type !== 'crossover' || inFam.has(e.other)) continue;
     const w = store.getWork(e.other);
-    if (w) cross.set(w.uid, w);
+    if (!w) continue;
+    const k = colOf(w) || w.uid;
+    if (!xg.has(k)) xg.set(k, { key: k, colId: colOf(w), col: colOf(w) ? w.data.collection.name : null, members: new Map(), others: new Map() });
+    xg.get(k).members.set(w.uid, w);
   }
-  for (const w of cross.values()) {
-    addOwned(w, { cross: true });
-    group.set(w.uid, 'x');
-    // Familias a las que lleva el cruce: la propia y las que también cruza.
-    const others = [w.uid, ...(idx.adj.get(w.uid) || []).filter(e => e.rel.type === 'crossover' && !inFam.has(e.other)).map(e => e.other)];
-    for (const o of others) {
-      const ws = component([o], idx);
-      if (ws.some(x => inFam.has(x.uid))) continue;
+  for (const g of xg.values()) {
+    const own = new Set(component([...g.members.keys()], idx).map(x => x.uid));
+    for (const w of g.members.values()) for (const e of idx.adj.get(w.uid) || []) {
+      if (e.rel.type !== 'crossover' || inFam.has(e.other) || own.has(e.other)) continue;
+      const ws = component([e.other], idx);
+      if (!ws.length) continue;
       const name = familyName(ws);
-      if (ws.length && !links.has(name)) links.set(name, familySeed(ws).uid);
+      if (!g.others.has(name)) g.others.set(name, familySeed(ws).uid);
     }
+    const ns = new Map([...g.members.values()].map(w => [w.uid, mkOwned(w)]));
+    if (g.colId && tmdb.hasKey()) {
+      try {
+        for (const b of await tmdb.collectionParts(g.colId)) {
+          const u = store.workUid(b.mediaType, b.tmdbId);
+          if (!ns.has(u)) ns.set(u, store.getWork(u) ? mkOwned(store.getWork(u)) : mkFree(b));
+        }
+      } catch { /* sólo las que están en la colección */ }
+    }
+    g.nodes = [...ns.values()].sort(byYear);
   }
 
   const groups = new Map();
@@ -189,19 +200,18 @@ async function build(seedUid) {
     if (!groups.has(g)) groups.set(g, { key: g, nodes: [] });
     groups.get(g).nodes.push(n);
   }
-  const byYear = (a, b) => (Number(a.year) || 9999) - (Number(b.year) || 9999);
   const order = ['prequel', 'sequel', 'spinoff', 'universe', 'remake', 'original', 'origin'];
   const branches = [...groups.values()].map(g => {
     g.nodes.sort(byYear);
     g.main = g.key === mainKey;
     g.col = g.key.startsWith('c:') ? cols.get(Number(g.key.slice(2))) || null : null;
-    g.how = g.key === 'x' ? 'crossover' : how.get(g.key) || (g.main ? null : 'universe');
+    g.how = how.get(g.key) || (g.main ? null : 'universe');
     return g;
-  }).sort((a, b) => (b.main - a.main) || (a.key === 'x') - (b.key === 'x') || order.indexOf(a.how) - order.indexOf(b.how) || byYear(a.nodes[0], b.nodes[0]));
+  }).sort((a, b) => (b.main - a.main) || order.indexOf(a.how) - order.indexOf(b.how) || byYear(a.nodes[0], b.nodes[0]));
 
   const famWorks = owned;
   const mainName = main ? colName(cols.get(main)) : famWorks.length ? familyName(famWorks) : '';
-  return { name: mainName, branches, links: [...links], nodes: [...nodes.values()].filter(n => !n.cross), mainKey };
+  return { name: mainName, branches, cross: [...xg.values()], nodes: [...nodes.values()], mainKey };
 }
 
 // ---------- Pantalla ----------
@@ -230,24 +240,36 @@ export async function render(root, uid) {
   const before = fam.branches.filter(b => !b.main && b.how === 'prequel');
   const after = fam.branches.filter(b => !b.main && b.how !== 'prequel');
 
-  const col = (b, nodes) => h('div', { class: 'ft-col' + (b.main ? ' main' : '') },
+  // Cada columna: lugar de la raíz (sólo la principal la tiene, justo encima), unión con la línea horizontal y la rama.
+  const column = (cls, top, ...body) => h('div', { class: 'ft-col' + cls }, h('div', { class: 'ft-top' }, top), h('div', { class: 'ft-join' }), ...body);
+  const col = (b, nodes) => column(b.main ? ' main' : '', b.main && rootNode ? node(rootNode, uid) : null,
     h('div', { class: 'ft-label' }, h('b', null, b.main ? t('fam.main') : t('fam.b.' + b.how)), b.col && !b.main ? h('small', { class: 'muted' }, colName(b.col)) : null),
-    h('div', { class: 'ft-stack' }, nodes.map(n => h('div', { class: 'ft-cell' }, node(n, uid),
-      b.key === 'x' && n.owned ? h('button', { class: 'ft-mini', onclick: () => pickWork(t('fam.crosswith', { t: n.title }), async u => { store.addRelation(n.key, u, 'crossover'); }, redraw) }, '＋ ' + t('fam.crossbtn')) : null))),
-    b.key === 'x' && fam.links.length ? h('div', { class: 'fb-links' }, fam.links.map(([name, u]) =>
-      h('a', { class: 'btn small', href: familyHref(u) }, '↪ ' + t('fam.title', { n: name })))) : null,
+    h('div', { class: 'ft-stack' }, nodes.map(n => node(n, uid))),
     h('button', { class: 'ft-add', onclick: () => addToBranch(b, fam, anchor, redraw) }, '＋ ' + t('fam.addhere')));
 
-  const cols = [...before.map(b => col(b, b.nodes)), main ? col(main, rest) : null, ...after.map(b => col(b, b.nodes)),
-    h('div', { class: 'ft-col ft-new' }, h('button', { class: 'ft-add big', onclick: () => newBranch(fam, anchor, redraw) }, '＋ ' + t('fam.newbranch')))].filter(Boolean);
+  const crossCol = fam.cross.length || before.length + after.length ? column(' cross', null,
+    h('div', { class: 'ft-label' }, h('b', null, t('fam.b.crossover')), h('small', { class: 'muted' }, t('fam.x.h', { n: fam.name }))),
+    fam.cross.map(g => {
+      const first = g.nodes.find(n => n.owned);
+      return h('div', { class: 'ft-x' },
+        h('div', { class: 'ft-x-h' }, h('b', null, [fam.name, ...g.others.keys()].join(' + ')), g.col ? h('small', { class: 'muted' }, t('fam.xsaga', { n: colName(g.col) })) : null),
+        h('div', { class: 'ft-stack' }, g.nodes.map(n => node(n, uid))),
+        g.others.size ? h('div', { class: 'fb-links' }, [...g.others].map(([name, u]) => h('a', { class: 'btn small', href: familyHref(u) }, '↪ ' + t('fam.title', { n: name })))) : null,
+        first ? h('button', { class: 'ft-mini', onclick: () => pickWork(t('fam.crosswith', { t: first.title }), async u => { store.addRelation(first.key, u, 'crossover'); }, redraw) }, '＋ ' + t('fam.crossbtn')) : null);
+    }),
+    h('button', { class: 'ft-add', onclick: () => pickWork(t('fam.b.crossover'), async u => { store.addRelation(await anchor(), u, 'crossover'); }, redraw) }, '＋ ' + t('fam.addcross'))) : null;
 
-  const scroller = h('div', { class: 'ft-scroll' },
-    h('div', { class: 'ft' },
-      rootNode ? h('div', { class: 'ft-root' }, node(rootNode, uid)) : null,
-      h('div', { class: 'ft-kids' }, cols)));
+  const mainEl = main ? col(main, rest) : null;
+  const cols = [...before.map(b => col(b, b.nodes)), mainEl, ...after.map(b => col(b, b.nodes)), fam.cross.length ? crossCol : null,
+    column(' ft-new', null, h('button', { class: 'ft-add big', onclick: () => newBranch(fam, anchor, redraw) }, '＋ ' + t('fam.newbranch')))].filter(Boolean);
+
+  const scroller = h('div', { class: 'ft-scroll' }, h('div', { class: 'ft' }, h('div', { class: 'ft-kids' }, cols)));
   root.appendChild(scroller);
-  // Centrar la raíz cuando el árbol no entra a lo ancho.
-  requestAnimationFrame(() => { scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2; });
+  // Si el árbol no entra a lo ancho, se muestra centrado en la raíz y la línea principal.
+  requestAnimationFrame(() => {
+    if (!mainEl) return;
+    scroller.scrollLeft = Math.max(0, mainEl.offsetLeft - (scroller.clientWidth - mainEl.offsetWidth) / 2);
+  });
 }
 
 function node(n, seedUid) {
@@ -270,7 +292,6 @@ async function ensureOwned(n) {
 function addToBranch(b, fam, anchor, redraw) {
   const label = b.main ? t('fam.main') : t('fam.b.' + b.how);
   pickWork(t('fam.addto', { b: label }), async u => {
-    if (b.key === 'x') { store.addRelation(await anchor(), u, 'crossover'); return; }
     const last = [...b.nodes].reverse().find(n => n.owned) || b.nodes[b.nodes.length - 1];
     store.addRelation(await ensureOwned(last), u, 'sequel');
   }, redraw);
