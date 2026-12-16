@@ -329,6 +329,13 @@ export async function season(tvId, n) {
   return (d.episodes || []).map(e => ({ n: e.episode_number, name: e.name, airDate: e.air_date, runtime: e.runtime, overview: e.overview, still: e.still_path }));
 }
 
+// Nombre de la saga en el idioma de los títulos (con títulos originales, en inglés).
+export async function collectionName(id) {
+  const lang = settings.titleLang === 'original' ? 'en-US' : searchLang();
+  const d = await c(`col:${id}:${lang}`, 3 * D, () => get(`/collection/${id}`, { language: lang }));
+  return d.name || '';
+}
+
 export async function collectionParts(id) {
   const d = await c(`col:${id}:${searchLang()}`, 3 * D, () => get(`/collection/${id}`, { language: searchLang() }));
   return (d.parts || []).map(r => basic(r, 'movie')).sort((a, b) => (a.year || 9999) - (b.year || 9999));

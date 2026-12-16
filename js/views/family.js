@@ -52,10 +52,17 @@ function mainCol(ws) {
   return [...cnt.keys()].sort((a, b) => first(a) - first(b) || cnt.get(b) - cnt.get(a))[0] || null;
 }
 
+// Nombres de las sagas en el idioma de los títulos (se completan al abrir un árbol).
+const colNames = new Map();
+async function loadColName(id) {
+  if (!id || colNames.has(id) || !tmdb.hasKey()) return;
+  try { const n = await tmdb.collectionName(id); if (n) colNames.set(id, n); } catch { /* queda el guardado */ }
+}
+
 function familyName(ws) {
   const c = mainCol(ws);
   const w = c ? ws.find(x => colOf(x) === c) : [...ws].sort((a, b) => yearOf(a) - yearOf(b))[0];
-  return c ? colName(w.data.collection.name) : store.displayTitle(w);
+  return c ? colName(colNames.get(c) || w.data.collection.name) : store.displayTitle(w);
 }
 
 function familySeed(ws) {
@@ -115,6 +122,8 @@ async function build(seedUid) {
   const cols = new Map();
   for (const w of owned) if (colOf(w)) cols.set(colOf(w), w.data.collection.name);
   if (seedCol) cols.set(seedCol.id, seedCol.name);
+  await Promise.all([...cols.keys()].map(loadColName));
+  for (const id of cols.keys()) if (colNames.has(id)) cols.set(id, colNames.get(id));
   if (tmdb.hasKey()) {
     await Promise.all([...cols.keys()].map(async id => {
       try {
@@ -162,6 +171,13 @@ async function build(seedUid) {
     }
   }
   for (const n of nodes.values()) if (!group.has(n.key)) { group.set(n.key, 'r:universe'); how.set('r:universe', 'universe'); }
+  // Una película de la saga marcada como precuela de otra de la saga (Prey) pasa a «Precuelas».
+  for (const n of nodes.values()) {
+    if (!n.owned || group.get(n.key) !== mainKey) continue;
+    if ((idx.adj.get(n.key) || []).some(e => e.rel.type === 'prequel' && e.dir === 'inv' && group.get(e.other) === mainKey && !n.prequelOf)) {
+      n.prequelOf = true; group.set(n.key, 'r:prequel'); how.set('r:prequel', 'prequel');
+    }
+  }
 
   // Cómo se une cada saga secundaria al resto.
   for (const [k] of count) {
@@ -191,6 +207,8 @@ async function build(seedUid) {
     xg.get(k).members.set(w.uid, w);
   }
   for (const g of xg.values()) {
+    await Promise.all([g.colId, ...[...g.members.values()].flatMap(w => (idx.adj.get(w.uid) || []).filter(e => e.rel.type === 'crossover').map(e => component([e.other], idx)).flat().map(colOf))].map(loadColName));
+    if (g.colId && colNames.has(g.colId)) g.col = colNames.get(g.colId);
     const own = crossIn.has(g.key) || g.alone ? new Set([g.key]) : new Set(component([...g.members.keys()], idx).map(x => x.uid));
     for (const w of g.members.values()) for (const e of idx.adj.get(w.uid) || []) {
       if (e.rel.type !== 'crossover' || inFam.has(e.other) || own.has(e.other)) continue;
@@ -228,8 +246,11 @@ async function build(seedUid) {
 
   const famWorks = owned;
   const mainName = main ? colName(cols.get(main)) : famWorks.length ? familyName(famWorks) : '';
-  return { name: mainName, branches, cross: [...xg.values()], nodes: [...nodes.values()], mainKey };
+  return { name: mainName, branches, cross: [...xg.values()], nodes: [...nodes.values()], mainKey, mainCol: main };
 }
+
+// Modo edición (se mantiene al redibujar el mismo árbol).
+let editing = null;
 
 // ---------- Pantalla ----------
 export async function render(root, uid) {
@@ -240,6 +261,7 @@ export async function render(root, uid) {
   catch (e) { clear(root).appendChild(h('p', { class: 'empty' }, e.message)); return; }
   clear(root);
   const redraw = () => render(root, uid);
+  const ed = editing === uid;
   document.title = t('fam.title', { n: fam.name }) + ' — CINEMATECA';
   const seen = fam.nodes.filter(n => n.status === 'seen').length;
   const total = fam.nodes.length;
@@ -247,7 +269,9 @@ export async function render(root, uid) {
     h('a', { class: 'link small', href: '#/listas' }, '← ' + t('fam.all')),
     h('h1', null, '🌳 ' + t('fam.title', { n: fam.name })),
     total ? h('div', { class: 'progress' }, h('div', { class: 'bar' }, h('span', { style: { width: Math.round(100 * seen / total) + '%' } })), h('div', { class: 'small' }, t('fam.seen', { s: seen, n: total }))) : null,
-    h('div', { class: 'fam-legend small' }, ['seen', 'watching', 'want', 'dropped'].map(s => h('span', { class: 'fl-i st-' + s }, t('status.' + s))), h('span', { class: 'fl-i fl-none' }, t('fam.notmine')))));
+    h('div', { class: 'fam-legend small' }, ['seen', 'watching', 'want', 'dropped'].map(s => h('span', { class: 'fl-i st-' + s }, t('status.' + s))), h('span', { class: 'fl-i fl-none' }, t('fam.notmine'))),
+    h('button', { class: 'btn small' + (ed ? ' primary' : ''), onclick: () => { editing = ed ? null : uid; redraw(); } }, ed ? '✓ ' + t('fam.done') : '✎ ' + t('fam.edit')),
+    ed ? h('p', { class: 'muted small' }, t('fam.edit.h')) : null));
 
   // La raíz es la primera obra de la línea principal; las ramas cuelgan de ella.
   const main = fam.branches.find(b => b.main) || fam.branches[0];
@@ -259,9 +283,23 @@ export async function render(root, uid) {
 
   // Cada columna: lugar de la raíz (sólo la principal la tiene, justo encima), unión con la línea horizontal y la rama.
   const column = (cls, top, ...body) => h('div', { class: 'ft-col' + cls }, h('div', { class: 'ft-top' }, top), h('div', { class: 'ft-join' }), ...body);
+  // En modo edición, cada película de la saga puede pasar a «Precuelas» y volver.
+  const mainUid = () => ensureOwned(rootNode);
+  const edNode = (n, b) => {
+    if (!ed || n === rootNode) return node(n, uid);
+    let btn = null;
+    if (b.main) btn = h('button', { class: 'ft-mini ft-mv', onclick: async () => {
+      try { store.addRelation(await mainUid(), await ensureOwned(n), 'prequel'); toast(t('fam.mv.done', { t: n.title })); redraw(); } catch (e) { toast(e.message, 'bad'); }
+    } }, '⟵ ' + t('fam.mv.pre'));
+    else if (n.prequelOf) btn = h('button', { class: 'ft-mini ft-mv', onclick: () => {
+      for (const r of store.relationsOf(n.key)) if (r.rel.type === 'prequel' && r.rel.to === n.key) store.removeRelation(r.rel.uid);
+      redraw();
+    } }, t('fam.mv.back') + ' ⟶');
+    return btn ? h('div', { class: 'ft-ed' }, node(n, uid), btn) : node(n, uid);
+  };
   const col = (b, nodes) => column(b.main ? ' main' : '', b.main && rootNode ? node(rootNode, uid) : null,
     h('div', { class: 'ft-label' }, h('b', null, b.main ? t('fam.main') : t('fam.b.' + b.how)), b.col && !b.main ? h('small', { class: 'muted' }, colName(b.col)) : null),
-    h('div', { class: 'ft-stack' }, nodes.map(n => node(n, uid))),
+    h('div', { class: 'ft-stack' }, nodes.map(n => edNode(n, b))),
     h('button', { class: 'ft-add', onclick: () => addToBranch(b, fam, anchor, redraw) }, '＋ ' + t('fam.addhere')));
 
   const crossCol = fam.cross.length || before.length + after.length ? column(' cross', null,
