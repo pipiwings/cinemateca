@@ -166,7 +166,7 @@ async function build(seedUid) {
       const og = group.get(e.other);
       const g = kind === 'sequel' || (kind === 'prequel' && og !== mainKey) ? og : 'r:' + kind;
       group.set(n.key, g);
-      if (g.startsWith('r:')) how.set(g, kind);
+      if (g.startsWith('r:') && !how.has(g)) how.set(g, kind);
       changed = true;
     }
   }
