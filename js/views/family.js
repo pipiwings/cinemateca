@@ -82,6 +82,12 @@ export function hasFamily(w) {
   return store.relationsOf(w.uid).some(r => FAMILY.has(r.rel.type) || r.rel.type === 'crossover');
 }
 
+// ¿Es una película de cruce dentro de la saga de su propia familia?
+function standaloneCross(u, idx) {
+  const fam = new Set(component([u], idx).map(x => x.uid));
+  return (idx.adj.get(u) || []).some(e => e.rel.type === 'crossover' && fam.has(e.other));
+}
+
 export const familyHref = u => '#/familia/' + encodeURIComponent(u);
 
 // ---------- Armado del árbol ----------
@@ -121,6 +127,11 @@ async function build(seedUid) {
       } catch { /* sin la saga completa */ }
     }));
   }
+
+  // Un cruce marcado a mano gana sobre la saga de TMDB (p. ej. Freddy vs. Jason figura en la saga de Viernes 13).
+  const crossIn = new Set();
+  for (const r of store.listRels()) if (r.type === 'crossover' && inFam.has(r.from) && inFam.has(r.to)) crossIn.add(r.to);
+  for (const u of crossIn) nodes.delete(u);
 
   // Grupos: cada saga es una rama; la principal es la que empezó todo.
   const count = new Map();
@@ -165,16 +176,22 @@ async function build(seedUid) {
 
   // Cruces: cada película que cruza con otra saga se muestra con su propia saga y con las sagas con las que se cruza.
   const xg = new Map();
+  for (const u of crossIn) {
+    const w = store.getWork(u);
+    if (w) xg.set(u, { key: u, colId: null, col: null, members: new Map([[u, w]]), others: new Map() });
+  }
   for (const u of inFam) for (const e of idx.adj.get(u) || []) {
-    if (e.rel.type !== 'crossover' || inFam.has(e.other)) continue;
+    if (crossIn.has(u) || e.rel.type !== 'crossover' || inFam.has(e.other)) continue;
     const w = store.getWork(e.other);
     if (!w) continue;
-    const k = colOf(w) || w.uid;
-    if (!xg.has(k)) xg.set(k, { key: k, colId: colOf(w), col: colOf(w) ? w.data.collection.name : null, members: new Map(), others: new Map() });
+    // Una película de cruce que TMDB mete en la saga de otra familia (Freddy vs. Jason) va sola, sin esa saga.
+    const alone = standaloneCross(w.uid, idx);
+    const k = alone ? w.uid : colOf(w) || w.uid;
+    if (!xg.has(k)) xg.set(k, { key: k, alone, colId: alone ? null : colOf(w), col: !alone && colOf(w) ? w.data.collection.name : null, members: new Map(), others: new Map() });
     xg.get(k).members.set(w.uid, w);
   }
   for (const g of xg.values()) {
-    const own = new Set(component([...g.members.keys()], idx).map(x => x.uid));
+    const own = crossIn.has(g.key) || g.alone ? new Set([g.key]) : new Set(component([...g.members.keys()], idx).map(x => x.uid));
     for (const w of g.members.values()) for (const e of idx.adj.get(w.uid) || []) {
       if (e.rel.type !== 'crossover' || inFam.has(e.other) || own.has(e.other)) continue;
       const ws = component([e.other], idx);
