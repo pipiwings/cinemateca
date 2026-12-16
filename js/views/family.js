@@ -44,12 +44,12 @@ function component(starts, idx) {
   return [...seen].map(store.getWork).filter(Boolean);
 }
 
-// Saga principal: la que más obras tiene; si empatan, la más antigua.
+// Saga principal: la que empezó todo (la de la obra más antigua); si empatan, la que más obras tiene.
 function mainCol(ws) {
   const cnt = new Map();
   for (const w of ws) { const c = colOf(w); if (c) cnt.set(c, (cnt.get(c) || 0) + 1); }
   const first = c => Math.min(...ws.filter(w => colOf(w) === c).map(yearOf));
-  return [...cnt.keys()].sort((a, b) => cnt.get(b) - cnt.get(a) || first(a) - first(b))[0] || null;
+  return [...cnt.keys()].sort((a, b) => first(a) - first(b) || cnt.get(b) - cnt.get(a))[0] || null;
 }
 
 function familyName(ws) {
@@ -122,11 +122,11 @@ async function build(seedUid) {
     }));
   }
 
-  // Grupos: cada saga es una rama; la principal es la más grande.
+  // Grupos: cada saga es una rama; la principal es la que empezó todo.
   const count = new Map();
   for (const n of nodes.values()) if (n.col) count.set(n.col, (count.get(n.col) || 0) + 1);
   const minYear = c => Math.min(...[...nodes.values()].filter(n => n.col === c).map(n => Number(n.year) || 9999));
-  const main = [...count.keys()].sort((a, b) => count.get(b) - count.get(a) || minYear(a) - minYear(b))[0] || null;
+  const main = [...count.keys()].sort((a, b) => minYear(a) - minYear(b) || count.get(b) - count.get(a))[0] || null;
   const group = new Map();   // clave de nodo → clave de grupo
   for (const n of nodes.values()) if (n.col) group.set(n.key, 'c:' + n.col);
   if (!main && nodes.has(seedUid)) group.set(seedUid, 'main');
