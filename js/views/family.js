@@ -236,11 +236,19 @@ async function build(seedUid) {
     groups.get(g).nodes.push(n);
   }
   const order = ['prequel', 'sequel', 'spinoff', 'universe', 'remake', 'original', 'origin'];
-  const branches = [...groups.values()].map(g => {
-    g.nodes.sort(byYear);
+  // Una sola columna por tipo: dos ramas de remakes (una a mano y otra que TMDB agrupa como saga) se juntan.
+  const byHow = new Map();
+  for (const g of groups.values()) {
     g.main = g.key === mainKey;
     g.col = g.key.startsWith('c:') ? cols.get(Number(g.key.slice(2))) || null : null;
     g.how = g.key.startsWith('r:') ? g.key.slice(2) : how.get(g.key) || (g.main ? null : 'universe');
+    const k = g.main ? 'main' : g.how;
+    const prev = byHow.get(k);
+    if (prev) { prev.nodes.push(...g.nodes); prev.col = null; }
+    else byHow.set(k, g);
+  }
+  const branches = [...byHow.values()].map(g => {
+    g.nodes.sort(byYear);
     return g;
   }).sort((a, b) => (b.main - a.main) || order.indexOf(a.how) - order.indexOf(b.how) || byYear(a.nodes[0], b.nodes[0]));
 
