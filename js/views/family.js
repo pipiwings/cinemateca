@@ -1,5 +1,5 @@
 // Árbol de familia: la saga de TMDB más las relaciones de la colección (precuelas, spin-offs, cruces…).
-import { h, clear, icon } from '../util.js';
+import { h, clear, icon, debounce, toast, modal, norm } from '../util.js';
 import { t } from '../i18n.js';
 import * as tmdb from '../tmdb.js';
 import * as store from '../store.js';
@@ -133,17 +133,20 @@ async function build(seedUid) {
   const mainKey = main ? 'c:' + main : 'main';
   const how = new Map();     // grupo → cómo se une al resto («precuelas», «spin-offs»…)
 
-  // Secuelas y precuelas sueltas se suman a la línea de su pariente; el resto forma ramas por tipo de relación.
+  // Una secuela se suma a la línea de su pariente; una precuela de la línea principal va a «Precuelas»; el resto forma ramas por tipo.
+  const rank = k => k === 'sequel' ? 0 : k === 'prequel' ? 1 : 2;
   for (let changed = true; changed;) {
     changed = false;
     for (const n of nodes.values()) {
       if (group.has(n.key) || !n.owned) continue;
-      const es = (idx.adj.get(n.key) || []).filter(e => FAMILY.has(e.rel.type) && group.has(e.other));
-      const line = es.find(e => LINE.has(e.rel.type));
-      const e = line || es[0];
-      if (!e) continue;
-      if (line) group.set(n.key, group.get(e.other));
-      else { const k = e.dir === 'fwd' ? INVERSE[e.rel.type] : e.rel.type; group.set(n.key, 'r:' + k); how.set('r:' + k, k); }
+      const es = (idx.adj.get(n.key) || []).filter(e => FAMILY.has(e.rel.type) && group.has(e.other))
+        .map(e => ({ e, kind: e.dir === 'inv' ? e.rel.type : INVERSE[e.rel.type] })).sort((a, b) => rank(a.kind) - rank(b.kind));
+      if (!es.length) continue;
+      const { e, kind } = es[0];
+      const og = group.get(e.other);
+      const g = kind === 'sequel' || (kind === 'prequel' && og !== mainKey) ? og : 'r:' + kind;
+      group.set(n.key, g);
+      if (g.startsWith('r:')) how.set(g, kind);
       changed = true;
     }
   }
@@ -176,7 +179,7 @@ async function build(seedUid) {
       const ws = component([o], idx);
       if (ws.some(x => inFam.has(x.uid))) continue;
       const name = familyName(ws);
-      if (ws.length >= 2 && !links.has(name)) links.set(name, familySeed(ws).uid);
+      if (ws.length && !links.has(name)) links.set(name, familySeed(ws).uid);
     }
   }
 
@@ -198,7 +201,7 @@ async function build(seedUid) {
 
   const famWorks = owned;
   const mainName = main ? colName(cols.get(main)) : famWorks.length ? familyName(famWorks) : '';
-  return { name: mainName, branches, links: [...links], nodes: [...nodes.values()].filter(n => !n.cross) };
+  return { name: mainName, branches, links: [...links], nodes: [...nodes.values()].filter(n => !n.cross), mainKey };
 }
 
 // ---------- Pantalla ----------
@@ -209,6 +212,7 @@ export async function render(root, uid) {
   try { fam = await build(uid); }
   catch (e) { clear(root).appendChild(h('p', { class: 'empty' }, e.message)); return; }
   clear(root);
+  const redraw = () => render(root, uid);
   document.title = t('fam.title', { n: fam.name }) + ' — CINEMATECA';
   const seen = fam.nodes.filter(n => n.status === 'seen').length;
   const total = fam.nodes.length;
@@ -218,17 +222,32 @@ export async function render(root, uid) {
     total ? h('div', { class: 'progress' }, h('div', { class: 'bar' }, h('span', { style: { width: Math.round(100 * seen / total) + '%' } })), h('div', { class: 'small' }, t('fam.seen', { s: seen, n: total }))) : null,
     h('div', { class: 'fam-legend small' }, ['seen', 'watching', 'want', 'dropped'].map(s => h('span', { class: 'fl-i st-' + s }, t('status.' + s))), h('span', { class: 'fl-i fl-none' }, t('fam.notmine')))));
 
-  const wrap = h('div', { class: 'fam-tree' });
-  for (const b of fam.branches) {
-    const label = b.main ? t('fam.main') : t('fam.b.' + b.how);
-    wrap.appendChild(h('section', { class: 'fam-branch' + (b.main ? ' main' : '') },
-      h('header', { class: 'fb-h' }, h('b', null, label), b.col && !b.main ? h('small', { class: 'muted' }, colName(b.col)) : null),
-      h('div', { class: 'fb-line' }, b.nodes.map(n => node(n, uid))),
-      b.key === 'x' && fam.links.length ? h('div', { class: 'fb-links' }, fam.links.map(([name, u]) =>
-        h('a', { class: 'btn small', href: familyHref(u) }, '↪ ' + t('fam.title', { n: name })))) : null));
-  }
-  root.appendChild(wrap);
-  root.appendChild(h('p', { class: 'muted small fam-help' }, t('fam.help')));
+  // La raíz es la primera obra de la línea principal; las ramas cuelgan de ella.
+  const main = fam.branches.find(b => b.main) || fam.branches[0];
+  const rootNode = main?.nodes[0];
+  const rest = main ? main.nodes.slice(1) : [];
+  const anchor = () => ensureOwned(fam.branches.find(b => b.main)?.nodes.find(n => n.owned) || rootNode);
+  const before = fam.branches.filter(b => !b.main && b.how === 'prequel');
+  const after = fam.branches.filter(b => !b.main && b.how !== 'prequel');
+
+  const col = (b, nodes) => h('div', { class: 'ft-col' + (b.main ? ' main' : '') },
+    h('div', { class: 'ft-label' }, h('b', null, b.main ? t('fam.main') : t('fam.b.' + b.how)), b.col && !b.main ? h('small', { class: 'muted' }, colName(b.col)) : null),
+    h('div', { class: 'ft-stack' }, nodes.map(n => h('div', { class: 'ft-cell' }, node(n, uid),
+      b.key === 'x' && n.owned ? h('button', { class: 'ft-mini', onclick: () => pickWork(t('fam.crosswith', { t: n.title }), async u => { store.addRelation(n.key, u, 'crossover'); }, redraw) }, '＋ ' + t('fam.crossbtn')) : null))),
+    b.key === 'x' && fam.links.length ? h('div', { class: 'fb-links' }, fam.links.map(([name, u]) =>
+      h('a', { class: 'btn small', href: familyHref(u) }, '↪ ' + t('fam.title', { n: name })))) : null,
+    h('button', { class: 'ft-add', onclick: () => addToBranch(b, fam, anchor, redraw) }, '＋ ' + t('fam.addhere')));
+
+  const cols = [...before.map(b => col(b, b.nodes)), main ? col(main, rest) : null, ...after.map(b => col(b, b.nodes)),
+    h('div', { class: 'ft-col ft-new' }, h('button', { class: 'ft-add big', onclick: () => newBranch(fam, anchor, redraw) }, '＋ ' + t('fam.newbranch')))].filter(Boolean);
+
+  const scroller = h('div', { class: 'ft-scroll' },
+    h('div', { class: 'ft' },
+      rootNode ? h('div', { class: 'ft-root' }, node(rootNode, uid)) : null,
+      h('div', { class: 'ft-kids' }, cols)));
+  root.appendChild(scroller);
+  // Centrar la raíz cuando el árbol no entra a lo ancho.
+  requestAnimationFrame(() => { scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) / 2; });
 }
 
 function node(n, seedUid) {
@@ -236,6 +255,76 @@ function node(n, seedUid) {
     poster(n.poster, 'w92', n.title),
     h('span', { class: 'fn-t' }, h('b', null, n.title),
       h('small', null, [n.year || t('fam.soon'), n.status ? t('status.' + n.status) : n.owned ? t('status.none') : t('fam.notmine')].join(' · '))));
+}
+
+// Una obra que todavía no está en la colección se agrega sin estado para poder relacionarla.
+async function ensureOwned(n) {
+  if (!n) return null;
+  const w = store.getWork(n.key);
+  if (w) return w.uid;
+  const [mt, id] = n.key.split(':');
+  return store.addWork(await tmdb.details(mt, Number(id)), null).uid;
+}
+
+// ＋ al pie de una rama: la obra nueva continúa esa rama.
+function addToBranch(b, fam, anchor, redraw) {
+  const label = b.main ? t('fam.main') : t('fam.b.' + b.how);
+  pickWork(t('fam.addto', { b: label }), async u => {
+    if (b.key === 'x') { store.addRelation(await anchor(), u, 'crossover'); return; }
+    const last = [...b.nodes].reverse().find(n => n.owned) || b.nodes[b.nodes.length - 1];
+    store.addRelation(await ensureOwned(last), u, 'sequel');
+  }, redraw);
+}
+
+// ＋ Nueva rama: primero el tipo, después la película.
+function newBranch(fam, anchor, redraw) {
+  const types = ['prequel', 'sequel', 'spinoff', 'remake', 'universe', 'crossover'];
+  const box = h('div', { class: 'ft-modal' });
+  const m = modal(box);
+  box.append(h('h2', null, t('fam.newbranch')), h('p', { class: 'muted small' }, t('fam.pick.type', { t: fam.name })),
+    h('div', { class: 'ft-types' }, types.map(k => h('button', { class: 'btn ft-type', onclick: () => {
+      m.close();
+      pickWork(t('fam.b.' + k), async u => { store.addRelation(await anchor(), u, k); }, redraw);
+    } }, t('fam.b.' + k)))));
+  setTimeout(() => box.querySelector('button.ft-type')?.focus(), 50);
+}
+
+// Buscador: colección + TMDB. Lo elegido que no está en la colección se agrega sin estado.
+function pickWork(title, onPick, redraw) {
+  const box = h('div', { class: 'ft-modal' });
+  const q = h('input', { type: 'search', class: 'inp wide', placeholder: t('rel.search.ph') });
+  const res = h('div', { class: 'relres' });
+  const m = modal(box);
+  const choose = async it => {
+    try {
+      let u = it.uid;
+      if (!store.getWork(u)) u = store.addWork(await tmdb.details(it.basic.mediaType, it.basic.tmdbId), null).uid;
+      await onPick(u);
+      m.close(); toast(t('fam.added', { t: it.title })); redraw();
+    } catch (e) { toast(e.message, 'bad'); }
+  };
+  const row = it => h('button', { class: 'relitem pick', onclick: () => choose(it) }, poster(it.poster, 'w92'),
+    h('span', null, h('b', null, it.title), h('small', null, [it.year, it.code, it.external ? t('rel.willadd') : null].filter(Boolean).join(' · '))));
+  const search = debounce(async () => {
+    const s = norm(q.value);
+    clear(res);
+    if (!s) return;
+    const local = store.listWorks().filter(x => store.searchText(x).includes(s)).slice(0, 6)
+      .map(x => ({ uid: x.uid, title: store.displayTitle(x), year: store.displayYear(x), poster: store.displayPoster(x), code: x.code }));
+    local.forEach(it => res.appendChild(row(it)));
+    if (!tmdb.hasKey()) return;
+    try {
+      const r = await tmdb.search(q.value, { type: 'all' });
+      for (const b of r.works.slice(0, 10)) {
+        const u = store.workUid(b.mediaType, b.tmdbId);
+        if (local.some(l => l.uid === u)) continue;
+        res.appendChild(row({ uid: u, basic: b, title: b.title, year: b.year, poster: b.poster, external: !store.getWork(u) }));
+      }
+    } catch { /* sólo resultados locales */ }
+  }, 300);
+  q.addEventListener('input', search);
+  box.append(h('h2', null, title), q, res);
+  setTimeout(() => q.focus(), 50);
 }
 
 // Tarjeta para Listas.

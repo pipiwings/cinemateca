@@ -541,15 +541,30 @@ body.kbd .rcard-link:focus { outline-offset: -3px; }
 .fam-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; }
 .fl-i::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: currentColor; vertical-align: -1px; }
 .fl-i.fl-none { color: var(--mut); opacity: .6; }
-.fam-tree { display: flex; gap: 16px; overflow-x: auto; padding: 6px 2px 14px; align-items: flex-start; }
-.fam-branch { flex: 0 0 230px; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
-.fam-branch.main { flex-basis: 260px; border-color: var(--acc); }
-.fb-h { display: flex; flex-direction: column; margin-bottom: 8px; }
-.fb-h b { font-size: 14px; }
-.fb-line { position: relative; display: flex; flex-direction: column; gap: 8px; padding-left: 12px; }
-.fb-line::before { content: ''; position: absolute; left: 3px; top: 10px; bottom: 10px; border-left: 2px solid var(--line); }
+.ft-scroll { overflow-x: auto; padding: 8px 2px 16px; }
+.ft { display: flex; flex-direction: column; align-items: center; width: max-content; min-width: 100%; }
+.ft-root { position: relative; width: 230px; padding-bottom: 22px; }
+.ft-root::after { content: ''; position: absolute; left: 50%; bottom: 0; height: 22px; border-left: 2px solid var(--line); }
+.ft-root .fam-node { border-top: 1px solid var(--acc); border-right: 1px solid var(--acc); border-bottom: 1px solid var(--acc); }
+.ft-kids { display: flex; align-items: flex-start; }
+.ft-col { position: relative; width: 220px; padding: 22px 8px 0; display: flex; flex-direction: column; gap: 8px; }
+.ft-col::before { content: ''; position: absolute; top: 0; left: 0; right: 0; border-top: 2px solid var(--line); }
+.ft-col:first-child::before { left: 50%; } .ft-col:last-child::before { right: 50%; }
+.ft-col:only-child::before { display: none; }
+.ft-col::after { content: ''; position: absolute; top: 0; left: 50%; height: 22px; border-left: 2px solid var(--line); }
+.ft-label { text-align: center; display: flex; flex-direction: column; background: var(--bg2); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; }
+.ft-col.main .ft-label { border-color: var(--acc); }
+.ft-label b { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; }
+.ft-stack { display: flex; flex-direction: column; gap: 8px; }
+.ft-cell { display: flex; flex-direction: column; gap: 3px; }
+.ft-add { background: none; border: 1px dashed var(--line); color: var(--mut); border-radius: 6px; padding: 7px; font: inherit; font-size: 13px; cursor: pointer; }
+.ft-add:hover, .ft-add:focus { color: var(--tx); border-color: var(--mut); }
+.ft-add.big { padding: 18px 8px; color: var(--acc2); border-color: color-mix(in srgb, var(--acc) 60%, transparent); }
+.ft-mini { align-self: flex-end; background: none; border: 0; color: var(--acc2); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.ft-types { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
+.ft-type { padding: 14px 8px; justify-content: center; }
+.ft-modal .inp { margin-top: 8px; }
 .fam-node { position: relative; display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--tx); background: var(--bg3); border-radius: 6px; padding: 5px; border-left: 4px solid var(--line); }
-.fam-node::before { content: ''; position: absolute; left: -13px; top: 50%; width: 9px; border-top: 2px solid var(--line); }
 .fam-node .poster { width: 36px; flex: none; }
 .fam-node b { display: block; font-weight: 500; font-size: 13px; line-height: 1.2; }
 .fam-node small { display: block; color: var(--mut); font-size: 11.5px; }
@@ -563,4 +578,4 @@ body.kbd .rcard-link:focus { outline-offset: -3px; }
 .fam-node:hover { filter: brightness(1.15); }
 .fb-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .fam-help { margin-top: 6px; }
-@media (max-width: 640px) { .fam-tree { flex-direction: column; align-items: stretch; overflow: visible; } .fam-branch, .fam-branch.main { flex-basis: auto; } }
+@media (max-width: 640px) { .ft-col { width: 190px; } .ft-root { width: 200px; } }
