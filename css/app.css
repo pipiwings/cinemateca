@@ -567,6 +567,8 @@ body.kbd .rcard-link:focus { outline-offset: -3px; }
 .ft-mini { align-self: flex-end; background: none; border: 0; color: var(--acc2); font: inherit; font-size: 12px; cursor: pointer; padding: 2px 4px; }
 .ft-ed { display: flex; flex-direction: column; gap: 2px; }
 .ft-ed .ft-mv { align-self: stretch; text-align: center; border: 1px dashed var(--acc2); border-radius: 8px; padding: 4px; }
+.ft-mv.ft-rm { color: #e07a6a; border-color: #e07a6a; }
+.ft-label .ft-rm { align-self: center; margin-top: 6px; border: 1px dashed #e07a6a; border-radius: 8px; padding: 4px 8px; }
 .ft-types { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px; }
 .ft-type { padding: 14px 8px; justify-content: center; }
 .ft-modal .inp { margin-top: 8px; }

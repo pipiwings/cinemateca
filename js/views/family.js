@@ -285,6 +285,17 @@ export async function render(root, uid) {
   const column = (cls, top, ...body) => h('div', { class: 'ft-col' + cls }, h('div', { class: 'ft-top' }, top), h('div', { class: 'ft-join' }), ...body);
   // En modo edición, cada película de la saga puede pasar a «Precuelas» y volver.
   const mainUid = () => ensureOwned(rootNode);
+  // Sacar del árbol: se borran los lazos de familia con el resto (lo que vino de la saga de TMDB queda).
+  const unlink = keys => {
+    const ks = new Set(keys);
+    for (const k of ks) for (const r of store.relationsOf(k)) if (FAMILY.has(r.rel.type) && !ks.has(r.other)) store.removeRelation(r.rel.uid);
+  };
+  const sameCol = c => fam.nodes.filter(x => x.col === c).length;
+  const removable = n => n.owned && !(n.col && sameCol(n.col) > 1) && store.relationsOf(n.key).some(r => FAMILY.has(r.rel.type));
+  const rmBtn = n => removable(n) ? h('button', { class: 'ft-mini ft-mv ft-rm', onclick: () => {
+    if (!confirm(t('fam.rm.q', { t: n.title }))) return;
+    unlink([n.key]); toast(t('fam.rm.done', { t: n.title })); redraw();
+  } }, '✕ ' + t('fam.rm')) : null;
   const edNode = (n, b) => {
     if (!ed || n === rootNode) return node(n, uid);
     let btn = null;
@@ -295,10 +306,17 @@ export async function render(root, uid) {
       for (const r of store.relationsOf(n.key)) if (r.rel.type === 'prequel' && r.rel.to === n.key) store.removeRelation(r.rel.uid);
       redraw();
     } }, t('fam.mv.back') + ' ⟶');
-    return btn ? h('div', { class: 'ft-ed' }, node(n, uid), btn) : node(n, uid);
+    const rm = n.prequelOf ? null : rmBtn(n);
+    return btn || rm ? h('div', { class: 'ft-ed' }, node(n, uid), btn, rm) : node(n, uid);
+  };
+  const rmBranch = b => {
+    const label = t('fam.b.' + b.how);
+    if (!confirm(t('fam.rmb.q', { b: label }))) return;
+    unlink(b.nodes.map(n => n.key)); toast(t('fam.rmb.done', { b: label })); redraw();
   };
   const col = (b, nodes) => column(b.main ? ' main' : '', b.main && rootNode ? node(rootNode, uid) : null,
-    h('div', { class: 'ft-label' }, h('b', null, b.main ? t('fam.main') : t('fam.b.' + b.how)), b.col && !b.main ? h('small', { class: 'muted' }, colName(b.col)) : null),
+    h('div', { class: 'ft-label' }, h('b', null, b.main ? t('fam.main') : t('fam.b.' + b.how)), b.col && !b.main ? h('small', { class: 'muted' }, colName(b.col)) : null,
+      ed && !b.main ? h('button', { class: 'ft-mini ft-mv ft-rm', onclick: () => rmBranch(b) }, '✕ ' + t('fam.rmb')) : null),
     h('div', { class: 'ft-stack' }, nodes.map(n => edNode(n, b))),
     h('button', { class: 'ft-add', onclick: () => addToBranch(b, fam, anchor, redraw) }, '＋ ' + t('fam.addhere')));
 
