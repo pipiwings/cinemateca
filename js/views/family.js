@@ -422,11 +422,13 @@ function pickWork(title, onPick, redraw) {
 }
 
 // Receta: un enlace arma una familia entera de un toque.
-// #/armar/<nombre>/<desde>><hasta>:<tipo>,…  (ids de películas de TMDB). Las que faltan se agregan sin estado.
+// #/armar/<nombre>/<desde>><hasta>:<tipo>,…  (ids de TMDB; las series llevan «tv» adelante). Las que faltan se agregan sin estado.
 export function renderRecipe(root, name, spec) {
   clear(root); root.className = 'view view-family';
-  const links = (spec || '').split(',').map(s => s.match(/^(\d+)>(\d+):(\w+)$/)).filter(m => m && FAMILY.has(m[3]))
-    .map(m => ({ from: 'movie:' + m[1], to: 'movie:' + m[2], type: m[3] }));
+  // «218» es una película; «tv433», una serie.
+  const uidOf = x => x.startsWith('tv') ? store.workUid('tv', Number(x.slice(2))) : store.workUid('movie', Number(x));
+  const links = (spec || '').split(',').map(s => s.match(/^((?:tv)?\d+)>((?:tv)?\d+):(\w+)$/)).filter(m => m && FAMILY.has(m[3]))
+    .map(m => ({ from: uidOf(m[1]), to: uidOf(m[2]), type: m[3] }));
   const ids = [...new Set(links.flatMap(l => [l.from, l.to]))];
   const missing = ids.filter(u => !store.getWork(u)).length;
   const go = h('button', { class: 'btn primary' }, '🌳 ' + t('fam.r.go'));
@@ -441,7 +443,8 @@ export function renderRecipe(root, name, spec) {
       let i = 0;
       for (const u of ids) {
         msg.textContent = t('fam.r.wait', { i: ++i, n: ids.length });
-        if (!store.getWork(u)) store.addWork(await tmdb.details('movie', Number(u.split(':')[1])), null);
+        const [mt, id] = u.split(':');
+        if (!store.getWork(u)) store.addWork(await tmdb.details(mt, Number(id)), null);
       }
       // Se empieza de cero: se borran los lazos de familia anteriores de estas películas y se ponen los de la receta.
       for (const r of store.listRels()) if (FAMILY.has(r.type) && (ids.includes(r.from) || ids.includes(r.to))) store.removeRelation(r.uid);
