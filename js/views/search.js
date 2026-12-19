@@ -423,7 +423,7 @@ export async function renderPerson(root, id) {
     };
     root.appendChild(h('div', { class: 'person-head' },
       p.profile ? h('img', { class: 'person-img', src: tmdb.img(p.profile, 'w185'), alt: '' }) : null,
-      h('div', null, h('h1', null, p.name), h('p', { class: 'muted' }, [p.dept && t('dept.' + p.dept, {}, p.dept), p.birthday].filter(Boolean).join(' · ')),
+      h('div', { class: 'person-info' }, h('h1', null, p.name), h('p', { class: 'muted' }, [p.dept && t('dept.' + p.dept, {}, p.dept), p.birthday].filter(Boolean).join(' · ')),
         p.bio ? h('p', { class: 'bio' }, p.bio.length > 600 ? p.bio.slice(0, 600) + '…' : p.bio) : null,
         h('div', { class: 'seg' }, ['all', 'dir', 'cast'].map(k => h('button', { class: 'seg-b' + (filter.role === k ? ' on' : ''), onclick: e => { filter.role = k; e.target.parentNode.querySelectorAll('.seg-b').forEach(b => b.classList.remove('on')); e.target.classList.add('on'); draw(); } }, t('person.' + k))))),
     ));
